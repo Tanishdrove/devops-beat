@@ -1,8 +1,33 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+}
+
+/* Light theme palette mapping for crisp, high-contrast UI */
+html.light {
+  color-scheme: light;
+  --color-zinc-950: #f8fafc;
+  --color-zinc-900: #ffffff;
+  --color-zinc-800: #e2e8f0;
+  --color-zinc-700: #cbd5e1;
+  --color-zinc-600: #94a3b8;
+  --color-zinc-500: #64748b;
+  --color-zinc-400: #475569;
+  --color-zinc-300: #334155;
+  --color-zinc-200: #1e293b;
+  --color-zinc-100: #0f172a;
+  --color-emerald-300: #047857;
+  --color-emerald-400: #059669;
+  --color-amber-300: #b45309;
+  --color-amber-400: #d97706;
+  --color-rose-300: #be123c;
+  --color-rose-400: #e11d48;
+  --color-sky-300: #0369a1;
+  --color-sky-400: #0284c7;
 }
 
 /* Custom subtle scrollbars for code editors & panels */
@@ -24,7 +49,7 @@
   background: rgba(161, 161, 170, 0.45);
 }
 
-/* React Flow dark theme overrides */
+/* React Flow controls theming */
 .react-flow__controls-button {
   background: #18181b !important;
   border-color: #27272a !important;
@@ -34,4 +59,15 @@
 
 .react-flow__controls-button:hover {
   background: #27272a !important;
+}
+
+html.light .react-flow__controls-button {
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  color: #0f172a !important;
+  fill: #0f172a !important;
+}
+
+html.light .react-flow__controls-button:hover {
+  background: #f1f5f9 !important;
 }

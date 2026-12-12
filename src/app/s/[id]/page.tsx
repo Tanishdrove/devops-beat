@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { decryptSecret, type EncryptedPayload } from "@/lib/crypto/secret";
 import { CodeEditor } from "@/components/CodeEditor";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 function SecretViewContent() {
   const params = useParams<{ id: string }>();
@@ -141,13 +142,16 @@ function SecretViewContent() {
           <Terminal className="w-4 h-4 text-emerald-400" />
           DevOps Beat
         </Link>
-        <Link
-          href="/"
-          className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Open Workbench
-        </Link>
+        <div className="flex items-center gap-3">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Open Workbench
+          </Link>
+          <ThemeToggle />
+        </div>
       </header>
 
       <main className="flex-1 flex items-center justify-center p-4">

@@ -155,8 +155,12 @@ function buildGraph(ir: PipelineIR): { nodes: Node[]; edges: Edge[] } {
         width: 190,
         borderRadius: 10,
         padding: "10px 12px",
-        background: isCritical ? "#1c1917" : "#18181b",
-        border: isCritical ? "1px solid #f59e0b" : "1px solid #3f3f46",
+        background: isCritical
+          ? "color-mix(in srgb, var(--color-amber-400) 10%, var(--color-zinc-900))"
+          : "var(--color-zinc-900)",
+        border: isCritical
+          ? "1px solid var(--color-amber-400)"
+          : "1px solid var(--color-zinc-700)",
         boxShadow: isCritical ? "0 0 18px rgba(245, 158, 11, 0.14)" : "none",
       },
     };

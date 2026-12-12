@@ -10,6 +10,7 @@ import {
   Terminal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 export type ToolId = "secrets" | "cicd" | "dockerfile" | "kubernetes";
 
@@ -77,10 +78,13 @@ export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
           })}
         </nav>
 
-        {/* Privacy Badge */}
-        <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-medium text-emerald-300 shrink-0">
-          <ShieldCheck className="w-3.5 h-3.5" />
-          <span>100% Client-Side</span>
+        {/* Privacy Badge & Theme Toggle */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-medium text-emerald-300 shrink-0">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>100% Client-Side</span>
+          </div>
+          <ThemeToggle />
         </div>
       </div>
     </header>
