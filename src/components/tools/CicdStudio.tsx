@@ -11,15 +11,18 @@ import {
   Position,
 } from "@xyflow/react";
 import dagre from "dagre";
-import { ArrowRightLeft, Clock, Flame, GitBranch, Code2, Plus, Search, ChevronDown, ChevronUp, ImageDown } from "lucide-react";
+import { ArrowRightLeft, Clock, Flame, GitBranch, Code2, Plus, Search, ChevronDown, ChevronUp, ImageDown, ShieldCheck, Server } from "lucide-react";
 import { exportElementAsPng } from "@/lib/exportImage";
 import { CodeEditor } from "@/components/CodeEditor";
 import {
+  applyDevSecOpsToIR,
   detectPipelineFormat,
   parsePipeline,
+  SECURITY_GATE_CATALOG,
   serializePipeline,
   type CicdFormat,
   type PipelineIR,
+  type SecurityGateId,
 } from "@/lib/cicd/converter";
 import {
   AZURE_MARKETPLACE_TASKS,
@@ -278,7 +281,15 @@ export function CicdStudio() {
   const [taskSearch, setTaskSearch] = useState("");
   const [taskCategory, setTaskCategory] = useState<AzureTaskCategory>("All");
   const [customTaskName, setCustomTaskName] = useState("");
+  const [selectedGates, setSelectedGates] = useState<SecurityGateId[]>([]);
+  const [privateInfra, setPrivateInfra] = useState(false);
   const dagContainerRef = useRef<HTMLDivElement>(null);
+
+  const toggleGate = (id: SecurityGateId) => {
+    setSelectedGates((prev) =>
+      prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]
+    );
+  };
 
   const filteredAzureTasks = useMemo(() => {
     const q = taskSearch.trim().toLowerCase();
@@ -302,11 +313,23 @@ export function CicdStudio() {
     setCustomTaskName("");
   };
 
-  const ir = useMemo(() => parsePipeline(code, sourceFormat), [code, sourceFormat]);
+  const baseIr = useMemo(() => parsePipeline(code, sourceFormat), [code, sourceFormat]);
+  const ir = useMemo(
+    () =>
+      applyDevSecOpsToIR(baseIr, {
+        gates: selectedGates,
+        privateInfra,
+      }),
+    [baseIr, selectedGates, privateInfra]
+  );
   const detectedFormat = useMemo(() => detectPipelineFormat(code), [code]);
   const convertedCode = useMemo(
-    () => serializePipeline(ir, targetFormat),
-    [ir, targetFormat]
+    () =>
+      serializePipeline(ir, targetFormat, {
+        gates: selectedGates,
+        privateInfra,
+      }),
+    [ir, targetFormat, selectedGates, privateInfra]
   );
   const graph = useMemo(() => buildGraph(ir), [ir]);
   const selectedJob = useMemo(
@@ -389,6 +412,51 @@ export function CicdStudio() {
           </button>
         </div>
       )}
+
+      {/* DevSecOps & Private Infra Bar */}
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-300 mr-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            DevSecOps Gates:
+          </span>
+          {SECURITY_GATE_CATALOG.map((g) => {
+            const active = selectedGates.includes(g.id);
+            return (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => toggleGate(g.id)}
+                className={cn(
+                  "px-2 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer",
+                  active
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                )}
+                title={`Inject ${g.label} (${g.phase})`}
+              >
+                {active ? "✓ " : "+ "}
+                {g.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setPrivateInfra((v) => !v)}
+          className={cn(
+            "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer shrink-0",
+            privateInfra
+              ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
+              : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+          )}
+          title="Target self-hosted / private VPC runners instead of public cloud agents"
+        >
+          <Server className="w-3.5 h-3.5" />
+          {privateInfra ? "Private Infra Runners: ON" : "Runners: Public Cloud"}
+        </button>
+      </div>
 
       {sourceFormat === "azure" && (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
@@ -638,6 +706,51 @@ export function CicdStudio() {
           </button>
         </div>
       )}
+
+      {/* DevSecOps & Private Infra Bar */}
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-300 mr-1">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
+            DevSecOps Gates:
+          </span>
+          {SECURITY_GATE_CATALOG.map((g) => {
+            const active = selectedGates.includes(g.id);
+            return (
+              <button
+                key={g.id}
+                type="button"
+                onClick={() => toggleGate(g.id)}
+                className={cn(
+                  "px-2 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer",
+                  active
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+                )}
+                title={`Inject ${g.label} (${g.phase})`}
+              >
+                {active ? "✓ " : "+ "}
+                {g.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setPrivateInfra((v) => !v)}
+          className={cn(
+            "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer shrink-0",
+            privateInfra
+              ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
+              : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+          )}
+          title="Target self-hosted / private VPC runners instead of public cloud agents"
+        >
+          <Server className="w-3.5 h-3.5" />
+          {privateInfra ? "Private Infra Runners: ON" : "Runners: Public Cloud"}
+        </button>
+      </div>
     </div>
   );
 }

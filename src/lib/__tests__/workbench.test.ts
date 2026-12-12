@@ -4,7 +4,11 @@ import {
   autoFixKubernetesManifest,
   lintKubernetesManifest,
 } from "@/lib/analyzers/kubernetes";
-import { parsePipeline, serializePipeline } from "@/lib/cicd/converter";
+import {
+  applyDevSecOpsToIR,
+  parsePipeline,
+  serializePipeline,
+} from "@/lib/cicd/converter";
 import { analyzeCron } from "@/lib/tools/cron";
 import {
   planVpcSubnets,
@@ -109,6 +113,35 @@ stages:
               command: buildAndPush`;
     const ir = parsePipeline(az, "azure");
     expect(ir.jobs[0].steps[0]).toContain("Docker@2 (buildAndPush)");
+  });
+
+  it("injects DevSecOps gates and private infra runners across platforms", () => {
+    const gh = `name: CI
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - run: docker build -t app .
+  deploy:
+    needs: [build]
+    runs-on: ubuntu-latest
+    steps:
+      - run: helm upgrade app ./chart`;
+    const ir = parsePipeline(gh, "github");
+    const secured = applyDevSecOpsToIR(ir, {
+      gates: ["gitleaks", "trivy"],
+      privateInfra: true,
+    });
+    expect(secured.jobs.some((j) => j.id === "sec_gitleaks")).toBe(true);
+    expect(secured.jobs.some((j) => j.id === "sec_trivy")).toBe(true);
+    const out = serializePipeline(secured, "github", {
+      gates: ["gitleaks", "trivy"],
+      privateInfra: true,
+    });
+    expect(out).toContain("self-hosted");
+    expect(out).toContain("gitleaks detect");
+    expect(out).toContain("trivy image");
   });
 });
 

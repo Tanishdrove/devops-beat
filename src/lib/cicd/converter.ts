@@ -2,6 +2,57 @@ import * as yaml from "js-yaml";
 
 export type CicdFormat = "github" | "gitlab" | "jenkins" | "bitbucket" | "azure";
 
+export type SecurityGateId = "gitleaks" | "semgrep" | "trivy" | "checkov" | "cosign";
+
+export interface PipelineSecurityOptions {
+  gates: SecurityGateId[];
+  privateInfra: boolean;
+}
+
+export const SECURITY_GATE_CATALOG: {
+  id: SecurityGateId;
+  label: string;
+  phase: "pre-build" | "post-build";
+  step: string;
+  estMinutes: number;
+}[] = [
+  {
+    id: "gitleaks",
+    label: "Secrets (Gitleaks)",
+    phase: "pre-build",
+    step: "gitleaks detect --source . --no-git -v",
+    estMinutes: 1,
+  },
+  {
+    id: "semgrep",
+    label: "SAST (Semgrep)",
+    phase: "pre-build",
+    step: "semgrep scan --config auto --error",
+    estMinutes: 2,
+  },
+  {
+    id: "checkov",
+    label: "IaC (Checkov)",
+    phase: "pre-build",
+    step: "checkov -d . --compact --quiet",
+    estMinutes: 2,
+  },
+  {
+    id: "trivy",
+    label: "Container CVE (Trivy)",
+    phase: "post-build",
+    step: "trivy image --exit-code 1 --severity CRITICAL,HIGH app:latest",
+    estMinutes: 2,
+  },
+  {
+    id: "cosign",
+    label: "SBOM & Sign (Cosign)",
+    phase: "post-build",
+    step: "syft app:latest -o spdx-json > sbom.json && cosign sign --yes app:latest",
+    estMinutes: 1,
+  },
+];
+
 export function detectPipelineFormat(input: string): CicdFormat | null {
   const t = input.trim();
   if (!t) return null;
@@ -478,14 +529,105 @@ export function parsePipeline(input: string, format: CicdFormat): PipelineIR {
   }
 }
 
-export function serializePipeline(ir: PipelineIR, target: CicdFormat): string {
+export function applyDevSecOpsToIR(
+  ir: PipelineIR,
+  opts: PipelineSecurityOptions
+): PipelineIR {
+  if (ir.parseError || ir.jobs.length === 0) return ir;
+  if (opts.gates.length === 0 && !opts.privateInfra) return ir;
+
+  const jobs = ir.jobs.map((j) => ({
+    ...j,
+    needs: [...j.needs],
+    steps: [...j.steps],
+    image: opts.privateInfra ? "private-self-hosted" : j.image,
+  }));
+
+  const preGates = SECURITY_GATE_CATALOG.filter(
+    (g) => g.phase === "pre-build" && opts.gates.includes(g.id)
+  );
+  const postGates = SECURITY_GATE_CATALOG.filter(
+    (g) => g.phase === "post-build" && opts.gates.includes(g.id)
+  );
+
+  // Identify root jobs (no dependencies) and deploy jobs (last/deploy)
+  const rootJobIds = jobs.filter((j) => j.needs.length === 0).map((j) => j.id);
+  const deployJobs = jobs.filter((j) => /deploy|release|prod/i.test(j.id + j.name));
+  const buildJobs = jobs.filter(
+    (j) => /build|docker|image|package/i.test(j.id + j.name) && !deployJobs.includes(j)
+  );
+
+  const preGateIds: string[] = [];
+  for (const g of preGates) {
+    const id = `sec_${g.id}`;
+    preGateIds.push(id);
+    jobs.unshift({
+      id,
+      name: g.label,
+      stage: "security-pre",
+      needs: [],
+      image: opts.privateInfra ? "private-self-hosted" : "alpine:latest",
+      steps: [g.step],
+      estMinutes: g.estMinutes,
+    });
+  }
+
+  // Root build/test jobs wait on pre-build security gates if any
+  if (preGateIds.length > 0) {
+    for (const j of jobs) {
+      if (rootJobIds.includes(j.id)) {
+        j.needs.push(...preGateIds);
+      }
+    }
+  }
+
+  const postGateAnchorIds =
+    buildJobs.length > 0
+      ? buildJobs.map((j) => j.id)
+      : jobs
+          .filter((j) => !deployJobs.includes(j) && !preGateIds.includes(j.id))
+          .slice(-1)
+          .map((j) => j.id);
+
+  const postGateIds: string[] = [];
+  for (const g of postGates) {
+    const id = `sec_${g.id}`;
+    postGateIds.push(id);
+    jobs.push({
+      id,
+      name: g.label,
+      stage: "security-post",
+      needs: [...postGateAnchorIds],
+      image: opts.privateInfra ? "private-self-hosted" : "alpine:latest",
+      steps: [g.step],
+      estMinutes: g.estMinutes,
+    });
+  }
+
+  if (postGateIds.length > 0) {
+    for (const d of deployJobs) {
+      d.needs = Array.from(new Set([...d.needs, ...postGateIds]));
+    }
+  }
+
+  const { criticalPath, totalCriticalMinutes } = computeCriticalPath(jobs);
+  return { ...ir, jobs, criticalPath, totalCriticalMinutes };
+}
+
+export function serializePipeline(
+  ir: PipelineIR,
+  target: CicdFormat,
+  opts: PipelineSecurityOptions = { gates: [], privateInfra: false }
+): string {
   if (ir.parseError || ir.jobs.length === 0) return "";
 
   if (target === "github") {
     const jobsObj: Record<string, unknown> = {};
     for (const job of ir.jobs) {
       jobsObj[job.id] = {
-        "runs-on": "ubuntu-latest",
+        "runs-on": opts.privateInfra
+          ? ["self-hosted", "linux", "private-vpc"]
+          : "ubuntu-latest",
         ...(job.needs.length > 0 ? { needs: job.needs } : {}),
         steps: [
           { uses: "actions/checkout@v4" },
@@ -510,7 +652,10 @@ export function serializePipeline(ir: PipelineIR, target: CicdFormat): string {
     for (const job of ir.jobs) {
       doc[job.id] = {
         stage: job.stage || job.id,
-        ...(job.image && !job.image.includes("ubuntu-latest") ? { image: job.image } : {}),
+        ...(opts.privateInfra ? { tags: ["private-runner", "vpc"] } : {}),
+        ...(job.image && !job.image.includes("ubuntu-latest") && !opts.privateInfra
+          ? { image: job.image }
+          : {}),
         ...(job.needs.length > 0 ? { needs: job.needs } : {}),
         script: job.steps.length ? job.steps : ["echo 'done'"],
       };
@@ -538,6 +683,7 @@ export function serializePipeline(ir: PipelineIR, target: CicdFormat): string {
         return {
           step: {
             name: j.name,
+            ...(opts.privateInfra ? { "runs-on": ["self.hosted", "linux"] } : {}),
             script: j.steps.length ? j.steps : ["echo 'done'"],
           },
         };
@@ -546,6 +692,7 @@ export function serializePipeline(ir: PipelineIR, target: CicdFormat): string {
         parallel: grp.map((j) => ({
           step: {
             name: j.name,
+            ...(opts.privateInfra ? { "runs-on": ["self.hosted", "linux"] } : {}),
             script: j.steps.length ? j.steps : ["echo 'done'"],
           },
         })),
@@ -607,7 +754,9 @@ export function serializePipeline(ir: PipelineIR, target: CicdFormat): string {
 
     return yaml.dump({
       trigger: ir.triggers.length ? ir.triggers : ["main"],
-      pool: { vmImage: "ubuntu-latest" },
+      pool: opts.privateInfra
+        ? { name: "Private-SelfHosted-Pool" }
+        : { vmImage: "ubuntu-latest" },
       jobs: ir.jobs.map((job) => ({
         job: job.id,
         displayName: job.name,
@@ -618,6 +767,9 @@ export function serializePipeline(ir: PipelineIR, target: CicdFormat): string {
   }
 
   // Jenkinsfile
+  const agentBlock = opts.privateInfra
+    ? "agent { label 'private-infra' }"
+    : "agent any";
   const stagesStr = ir.jobs
     .map((job) => {
       const stepsStr = job.steps
@@ -627,5 +779,5 @@ export function serializePipeline(ir: PipelineIR, target: CicdFormat): string {
     })
     .join("\n");
 
-  return `pipeline {\n  agent any\n  stages {\n${stagesStr}\n  }\n}`;
+  return `pipeline {\n  ${agentBlock}\n  stages {\n${stagesStr}\n  }\n}`;
 }
