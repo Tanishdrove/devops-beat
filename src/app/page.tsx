@@ -10,6 +10,8 @@ import { KubernetesLinter } from "@/components/tools/KubernetesLinter";
 import { CronDebugger } from "@/components/tools/CronDebugger";
 import { CidrPlanner } from "@/components/tools/CidrPlanner";
 import { TerraformPlanAnalyzer } from "@/components/tools/TerraformPlanAnalyzer";
+import { CertJwtDecoder } from "@/components/tools/CertJwtDecoder";
+import { PostmortemBuilder } from "@/components/tools/PostmortemBuilder";
 import { HomeOverview } from "@/components/HomeOverview";
 import { CommandPalette } from "@/components/CommandPalette";
 
@@ -22,6 +24,8 @@ const VALID_TOOLS = new Set<ToolId>([
   "cron",
   "cidr",
   "terraform",
+  "certjwt",
+  "postmortem",
 ]);
 
 function WorkbenchContent() {
@@ -53,6 +57,8 @@ function WorkbenchContent() {
         "5": "cron",
         "6": "cidr",
         "7": "terraform",
+        "8": "certjwt",
+        "9": "postmortem",
       };
       if (map[e.key]) {
         e.preventDefault();
@@ -82,6 +88,8 @@ function WorkbenchContent() {
         {activeTool === "cron" && <CronDebugger />}
         {activeTool === "cidr" && <CidrPlanner />}
         {activeTool === "terraform" && <TerraformPlanAnalyzer />}
+        {activeTool === "certjwt" && <CertJwtDecoder />}
+        {activeTool === "postmortem" && <PostmortemBuilder />}
       </main>
 
       <footer className="border-t border-zinc-900 py-4 px-4 sm:px-6 text-center text-[11px] text-zinc-500">
@@ -91,7 +99,7 @@ function WorkbenchContent() {
         </kbd>{" "}
         or{" "}
         <kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
-          Alt+1..7
+          Alt+1..9
         </kbd>{" "}
         to switch tools.
       </footer>

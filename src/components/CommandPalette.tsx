@@ -11,6 +11,8 @@ import {
   Network,
   GitCompare,
   Home,
+  KeyRound,
+  FileText,
   SunMoon,
 } from "lucide-react";
 import type { ToolId } from "@/components/Navbar";
@@ -82,6 +84,20 @@ const COMMANDS: {
     hint: "Alt+7 • Spot drift, replacements & destroys",
     tool: "terraform",
     icon: GitCompare,
+  },
+  {
+    id: "certjwt",
+    label: "X.509 SSL Cert & JWT Decoder",
+    hint: "Alt+8 • Inspect PEM certs & JWT claims",
+    tool: "certjwt",
+    icon: KeyRound,
+  },
+  {
+    id: "postmortem",
+    label: "SRE Incident Postmortem Builder",
+    hint: "Alt+9 • 5 Whys, UTC timeline & Markdown",
+    tool: "postmortem",
+    icon: FileText,
   },
   {
     id: "theme",

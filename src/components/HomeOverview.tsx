@@ -8,6 +8,8 @@ import {
   Container,
   GitBranch,
   GitCompare,
+  KeyRound,
+  FileText,
   Lock,
   Network,
   ShieldCheck,
@@ -127,6 +129,34 @@ const FEATURES: {
     icon: GitCompare,
     accent: "text-rose-400",
   },
+  {
+    id: "certjwt",
+    title: "X.509 SSL Cert & JWT Decoder",
+    badge: "100% Local",
+    description:
+      "Decode Kubernetes/OIDC JWT tokens and X.509 PEM certificates without sending sensitive tokens to external servers.",
+    highlights: [
+      "Live JWT expiry status & alg:none warning",
+      "PEM Subject, Issuer, SANs & validity dates",
+      "Zero external network calls",
+    ],
+    icon: KeyRound,
+    accent: "text-sky-400",
+  },
+  {
+    id: "postmortem",
+    title: "SRE Incident Postmortem Builder",
+    badge: "Markdown",
+    description:
+      "Draft structured blameless incident postmortems with 5 Whys, UTC timeline, and prioritized action items.",
+    highlights: [
+      "SEV-1/2/3 & duration metadata",
+      "Dynamic UTC timeline & action items",
+      "1-click Copy or Save postmortem.md",
+    ],
+    icon: FileText,
+    accent: "text-amber-400",
+  },
 ];
 
 export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
@@ -150,7 +180,7 @@ export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
             DevOps Beat — Privacy-First DevOps Workbench
           </h1>
           <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-            Seven everyday DevOps utilities in one fast, distraction-free sketch board.
+            Nine everyday DevOps utilities in one fast, distraction-free sketch board.
             Your Dockerfiles, Kubernetes manifests, CI/CD pipelines, Terraform plans, and{" "}
             <code className="text-emerald-400">.env</code> files are processed right in your browser.
           </p>
@@ -181,11 +211,11 @@ export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
-            7 Included Tools — Click any card to launch
+            9 Included Tools — Click any card to launch
           </h2>
           <span className="hidden sm:inline text-xs text-zinc-500">
             Shortcuts: <code className="text-zinc-300">Ctrl+K</code> or{" "}
-            <code className="text-zinc-300">Alt+1..7</code>
+            <code className="text-zinc-300">Alt+1..9</code>
           </span>
         </div>
 

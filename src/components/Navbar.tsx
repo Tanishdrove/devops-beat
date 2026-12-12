@@ -11,6 +11,8 @@ import {
   CalendarClock,
   Network,
   GitCompare,
+  KeyRound,
+  FileText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -23,7 +25,9 @@ export type ToolId =
   | "kubernetes"
   | "cron"
   | "cidr"
-  | "terraform";
+  | "terraform"
+  | "certjwt"
+  | "postmortem";
 
 interface NavbarProps {
   activeTool: ToolId;
@@ -38,11 +42,13 @@ const TOOLS: {
 }[] = [
   { id: "secrets", label: "Secrets", shortLabel: "Secrets", icon: Lock },
   { id: "cicd", label: "CI/CD", shortLabel: "CI/CD", icon: GitBranch },
-  { id: "dockerfile", label: "Dockerfile", shortLabel: "Docker", icon: Container },
-  { id: "kubernetes", label: "K8s / Helm", shortLabel: "K8s", icon: Boxes },
+  { id: "dockerfile", label: "Docker", shortLabel: "Docker", icon: Container },
+  { id: "kubernetes", label: "K8s", shortLabel: "K8s", icon: Boxes },
   { id: "cron", label: "Cron", shortLabel: "Cron", icon: CalendarClock },
-  { id: "cidr", label: "VPC CIDR", shortLabel: "VPC", icon: Network },
+  { id: "cidr", label: "VPC", shortLabel: "VPC", icon: Network },
   { id: "terraform", label: "TF Plan", shortLabel: "TF", icon: GitCompare },
+  { id: "certjwt", label: "Cert/JWT", shortLabel: "JWT", icon: KeyRound },
+  { id: "postmortem", label: "SRE Docs", shortLabel: "SRE", icon: FileText },
 ];
 
 export function Navbar({ activeTool, onSelectTool }: NavbarProps) {

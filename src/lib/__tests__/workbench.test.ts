@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { analyzeTerraformPlan } from "@/lib/analyzers/terraformPlan";
 import { envToGhSecretCli, envToK8sSecretYaml } from "@/lib/crypto/envExport";
+import { decodeJwt } from "@/lib/tools/certJwt";
+import { generatePostmortemMarkdown } from "@/lib/tools/postmortem";
 import { analyzeDockerfile, autoFixDockerfile } from "@/lib/analyzers/dockerfile";
 import {
   autoFixKubernetesManifest,
@@ -284,5 +286,33 @@ describe(".env Secret Exporters", () => {
     const gh = envToGhSecretCli(env);
     expect(gh).toContain("gh secret set DB_PASS --body 's3cr3t'");
     expect(gh).toContain("gh secret set API_KEY --body 'abc123'");
+  });
+});
+
+describe("Cert/JWT Decoder & Postmortem Builder", () => {
+  it("decodes JWT claims and warns on alg:none", () => {
+    const hdr = btoa(JSON.stringify({ alg: "none", typ: "JWT" })).replace(/=/g, "");
+    const pay = btoa(JSON.stringify({ sub: "ops", exp: 1924991999 })).replace(/=/g, "");
+    const res = decodeJwt(`${hdr}.${pay}.sig`);
+    expect(res.valid).toBe(true);
+    expect(res.payload?.sub).toBe("ops");
+    expect(res.warnings.some((w) => w.includes("alg: none"))).toBe(true);
+  });
+
+  it("generates Markdown postmortem with timeline and action items", () => {
+    const md = generatePostmortemMarkdown({
+      title: "DB Outage",
+      severity: "SEV-1",
+      status: "Resolved",
+      duration: "15m",
+      impact: "Checkout down",
+      rootCause: "Pool exhausted",
+      whys: ["Pool limit too low"],
+      timeline: [{ time: "10:00", event: "Alert fired" }],
+      actionItems: [{ owner: "@sre", task: "Increase pool", priority: "P0" }],
+    });
+    expect(md).toContain("# Incident Postmortem: DB Outage");
+    expect(md).toContain("`SEV-1`");
+    expect(md).toContain("**[P0]** Increase pool");
   });
 });

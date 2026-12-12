@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Tanishdrove/devops-beat/actions/workflows/ci.yml/badge.svg)](https://github.com/Tanishdrove/devops-beat/actions/workflows/ci.yml)
 
-A unified, privacy-first **7-in-1 DevOps Workbench** built with Next.js, Tailwind CSS, Web Crypto API, and React Flow.
+A unified, privacy-first **9-in-1 DevOps Workbench** built with Next.js, Tailwind CSS, Web Crypto API, and React Flow.
 
 ## Tools Included
 
@@ -30,6 +30,12 @@ A unified, privacy-first **7-in-1 DevOps Workbench** built with Next.js, Tailwin
 
 7. **Terraform Plan & Drift Analyzer**
    - Parses `terraform plan` output (with ANSI color stripping) to highlight out-of-band drift, forced replacements, and destructive changes.
+
+8. **X.509 SSL Cert & JWT Decoder**
+   - Decodes JWT headers/claims with expiry & `alg: none` checks, and parses X.509 PEM certificates (Subject, Issuer, validity dates, SANs) 100% locally.
+
+9. **SRE Incident Postmortem Builder**
+   - Guided blameless postmortem generator (severity, impact, root cause, 5 Whys, UTC timeline, action items) with Markdown export.
 
 ## Run Locally
 
