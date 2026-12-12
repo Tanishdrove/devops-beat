@@ -1,17 +1,46 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, KeyRound, ShieldAlert, FileBadge } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  Check,
+  CheckCircle2,
+  Copy,
+  FileBadge,
+  KeyRound,
+  ShieldAlert,
+} from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
-import { decodeJwt, decodePemCertificate } from "@/lib/tools/certJwt";
+import {
+  decodeJwt,
+  decodePemCertificate,
+  verifyHmacJwt,
+} from "@/lib/tools/certJwt";
 import { cn } from "@/lib/utils";
 
 const SAMPLE_JWT =
-  "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZXZvcHMtYm90IiwiaXNzIjoiaHR0cHM6Ly9rdWJlcm5ldGVzLmRlZmF1bHQuc3ZjLmNsdXN0ZXIubG9jYWwiLCJhdWQiOiJhcGktc2VydmVyIiwiaWF0IjoxNzM1Njg5NjAwLCJleHAiOjE5MjQ5OTE5OTl9.signature_placeholder";
+  "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJkZXZvcHMtYm90IiwiaXNzIjoiaHR0cHM6Ly9kZXZvcHMtYmVhdC5sb2NhbCIsImF1ZCI6ImFwaS1zZXJ2ZXIiLCJpYXQiOjE3MzU2ODk2MDAsImV4cCI6MTkyNDk5MTk5OX0.dummy_hmac_sig";
+
+const SAMPLE_PEM = `-----BEGIN CERTIFICATE-----
+MIIBtzCCAVugAwIBAgIUO8v4q8V2Y2F0c2FtcGxlMDAxMAoGCCqGSM49BAMCMCox
+CzAJBgNVBAYTAlVTMRswGQYDVQQDDBJkZXZvcHMtYmVhdC5sb2NhbDAeFw0yNTAx
+MDEwMDAwMDBaFw0zMDAxMDEwMDAwMDBaMCoxCzAJBgNVBAYTAlVTMRswGQYDVQQD
+DBJkZXZvcHMtYmVhdC5sb2NhbDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABLxH
+8f7k0m9p4r2t6v8x0z2B4D6F8H0J2L4N6P8R0T2V4X6Z8b0d2f4h6j8l0n2p4r6t
+8v0x2z4B6D8F0H2jQjBAMA8GA1UdEwEB/wQFMAMBAf8wHQYDVR0OBBYEFDemoKey
+Id1234567890ABCDEFMBAGA1UdEQQZMBeCEmFwaS5kZXZvcHMtYmVhdC5pbzAKBg
+yqGSM49BAMCA0gAMEUCIQDemoSig1234567890abcdef1234567890abcdef1234
+567890AIgDemoSig0987654321fedcba0987654321fedcba0987654321fedcba
+-----END CERTIFICATE-----`;
 
 export function CertJwtDecoder() {
   const [mode, setMode] = useState<"jwt" | "pem">("jwt");
   const [input, setInput] = useState(SAMPLE_JWT);
+  const [hmacSecret, setHmacSecret] = useState("");
+  const [sigStatus, setSigStatus] = useState<
+    "idle" | "valid" | "invalid" | "unsupported"
+  >("idle");
+  const [copiedPayload, setCopiedPayload] = useState(false);
 
   const jwtResult = useMemo(
     () => (mode === "jwt" ? decodeJwt(input) : null),
@@ -22,6 +51,29 @@ export function CertJwtDecoder() {
     [mode, input]
   );
 
+  useEffect(() => {
+    if (mode !== "jwt" || !hmacSecret.trim()) {
+      requestAnimationFrame(() => setSigStatus("idle"));
+      return;
+    }
+    let cancelled = false;
+    verifyHmacJwt(input, hmacSecret).then((res) => {
+      if (!cancelled) setSigStatus(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, input, hmacSecret]);
+
+  const handleCopyPayload = async () => {
+    if (!jwtResult?.payload) return;
+    await navigator.clipboard.writeText(
+      JSON.stringify(jwtResult.payload, null, 2)
+    );
+    setCopiedPayload(true);
+    setTimeout(() => setCopiedPayload(false), 1800);
+  };
+
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -30,58 +82,92 @@ export function CertJwtDecoder() {
             X.509 SSL Cert &amp; JWT Decoder
           </h1>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            Inspect Kubernetes/OIDC JWT claims and X.509 PEM certificates 100% locally in your browser.
+            Inspect Kubernetes/OIDC JWT claims, verify HMAC signatures, and parse X.509 PEM certificates 100% locally.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 p-1 rounded-xl border border-zinc-800 bg-zinc-900">
-          <button
-            type="button"
-            onClick={() => {
-              setMode("jwt");
-              setInput(SAMPLE_JWT);
-            }}
-            className={cn(
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer",
-              mode === "jwt"
-                ? "bg-zinc-800 text-emerald-300"
-                : "text-zinc-400 hover:text-zinc-200"
-            )}
-          >
-            <KeyRound className="w-3.5 h-3.5" />
-            JWT Token
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMode("pem");
-              setInput("");
-            }}
-            className={cn(
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer",
-              mode === "pem"
-                ? "bg-zinc-800 text-sky-300"
-                : "text-zinc-400 hover:text-zinc-200"
-            )}
-          >
-            <FileBadge className="w-3.5 h-3.5" />
-            PEM Certificate
-          </button>
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 p-1 rounded-xl border border-zinc-800 bg-zinc-900">
+            <button
+              type="button"
+              onClick={() => {
+                setMode("jwt");
+                setInput(SAMPLE_JWT);
+              }}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer",
+                mode === "jwt"
+                  ? "bg-zinc-800 text-emerald-300"
+                  : "text-zinc-400 hover:text-zinc-200"
+              )}
+            >
+              <KeyRound className="w-3.5 h-3.5" />
+              JWT Token
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMode("pem");
+                setInput(SAMPLE_PEM);
+              }}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer",
+                mode === "pem"
+                  ? "bg-zinc-800 text-sky-300"
+                  : "text-zinc-400 hover:text-zinc-200"
+              )}
+            >
+              <FileBadge className="w-3.5 h-3.5" />
+              PEM Certificate
+            </button>
+          </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <CodeEditor
-          label={mode === "jwt" ? "JWT Token (eyJ...)" : "X.509 PEM Certificate"}
-          value={input}
-          onChange={setInput}
-          placeholder={
-            mode === "jwt"
-              ? "Paste any JWT token..."
-              : "Paste -----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----"
-          }
-          minHeight="h-[430px]"
-        />
+        <div className="space-y-2">
+          <CodeEditor
+            label={mode === "jwt" ? "JWT Token (eyJ...)" : "X.509 PEM Certificate"}
+            value={input}
+            onChange={setInput}
+            placeholder={
+              mode === "jwt"
+                ? "Paste any JWT token..."
+                : "Paste -----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----"
+            }
+            minHeight="h-[430px]"
+          />
+
+          {mode === "jwt" && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2">
+              <span className="text-[11px] font-medium text-zinc-400 shrink-0">
+                Verify HMAC (HS256/384/512):
+              </span>
+              <input
+                type="password"
+                value={hmacSecret}
+                onChange={(e) => setHmacSecret(e.target.value)}
+                placeholder="Optional shared secret..."
+                className="flex-1 min-w-[160px] rounded-md border border-zinc-800 bg-zinc-950 px-2.5 py-1 text-xs font-mono text-zinc-200 focus:outline-none"
+              />
+              {sigStatus === "valid" && (
+                <span className="text-[11px] font-medium text-emerald-300">
+                  ✓ Signature Valid
+                </span>
+              )}
+              {sigStatus === "invalid" && (
+                <span className="text-[11px] font-medium text-rose-400">
+                  ✗ Invalid Signature
+                </span>
+              )}
+              {sigStatus === "unsupported" && (
+                <span className="text-[11px] text-amber-300">
+                  Only HS256/384/512 supported
+                </span>
+              )}
+            </div>
+          )}
+        </div>
 
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-4 overflow-y-auto h-[472px]">
           {mode === "jwt" && jwtResult && (
@@ -116,6 +202,24 @@ export function CertJwtDecoder() {
                         "No exp claim"
                       )}
                     </span>
+
+                    <button
+                      type="button"
+                      onClick={handleCopyPayload}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-300 cursor-pointer"
+                    >
+                      {copiedPayload ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-400" />
+                          <span className="text-emerald-400">Copied Claims</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span>Copy Claims</span>
+                        </>
+                      )}
+                    </button>
                   </div>
 
                   {jwtResult.warnings.map((w) => (

@@ -301,3 +301,48 @@ export function decodePemCertificate(pem: string): PemCertResult {
     };
   }
 }
+
+export async function verifyHmacJwt(
+  token: string,
+  secret: string
+): Promise<"valid" | "invalid" | "unsupported"> {
+  const parts = token.trim().split(".");
+  if (parts.length !== 3 || !secret) return "invalid";
+
+  try {
+    const header = JSON.parse(decodeBase64UrlUtf8(parts[0])) as { alg?: string };
+    const algMap: Record<string, string> = {
+      HS256: "SHA-256",
+      HS384: "SHA-384",
+      HS512: "SHA-512",
+    };
+    const hash = header.alg ? algMap[header.alg] : undefined;
+    if (!hash) return "unsupported";
+
+    const key = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(secret),
+      { name: "HMAC", hash },
+      false,
+      ["verify"]
+    );
+
+    const sigStr = parts[2];
+    const padded =
+      sigStr.replace(/-/g, "+").replace(/_/g, "/") +
+      "===".slice((sigStr.length + 3) % 4);
+    const bin = atob(padded);
+    const sigBytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) sigBytes[i] = bin.charCodeAt(i);
+
+    const ok = await crypto.subtle.verify(
+      "HMAC",
+      key,
+      sigBytes,
+      new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
+    );
+    return ok ? "valid" : "invalid";
+  } catch {
+    return "invalid";
+  }
+}

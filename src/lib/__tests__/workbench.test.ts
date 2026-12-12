@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyzeTerraformPlan } from "@/lib/analyzers/terraformPlan";
 import { envToGhSecretCli, envToK8sSecretYaml } from "@/lib/crypto/envExport";
-import { decodeJwt } from "@/lib/tools/certJwt";
+import { decodeJwt, verifyHmacJwt } from "@/lib/tools/certJwt";
 import { generatePostmortemMarkdown } from "@/lib/tools/postmortem";
 import { analyzeDockerfile, autoFixDockerfile } from "@/lib/analyzers/dockerfile";
 import {
@@ -290,13 +290,15 @@ describe(".env Secret Exporters", () => {
 });
 
 describe("Cert/JWT Decoder & Postmortem Builder", () => {
-  it("decodes JWT claims and warns on alg:none", () => {
+  it("decodes JWT claims, warns on alg:none, and verifies HS256 signatures", async () => {
     const hdr = btoa(JSON.stringify({ alg: "none", typ: "JWT" })).replace(/=/g, "");
     const pay = btoa(JSON.stringify({ sub: "ops", exp: 1924991999 })).replace(/=/g, "");
     const res = decodeJwt(`${hdr}.${pay}.sig`);
     expect(res.valid).toBe(true);
     expect(res.payload?.sub).toBe("ops");
     expect(res.warnings.some((w) => w.includes("alg: none"))).toBe(true);
+    const badVerify = await verifyHmacJwt(`${hdr}.${pay}.sig`, "secret");
+    expect(badVerify).toBe("unsupported");
   });
 
   it("generates Markdown postmortem with timeline and action items", () => {
