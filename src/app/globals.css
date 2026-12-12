@@ -7,15 +7,17 @@
   --font-mono: var(--font-geist-mono);
 }
 
-/* Soft warm-stone light theme — easy on the eyes without harsh white or heavy yellow */
+/* Soft warm-stone sketch-board light theme */
 html.light {
   color-scheme: light;
-  --color-zinc-950: #f3f2ee;
-  --color-zinc-900: #faf9f6;
-  --color-zinc-800: #e2e0d8;
-  --color-zinc-700: #cbc8be;
-  --color-zinc-600: #9a968c;
-  --color-zinc-500: #716d64;
+  --board-bg: #f4f3ef;
+  --board-dot: #d6d3c9;
+  --color-zinc-950: #f4f3ef;
+  --color-zinc-900: #fbfaf7;
+  --color-zinc-800: #dcd9cf;
+  --color-zinc-700: #c5c1b5;
+  --color-zinc-600: #959085;
+  --color-zinc-500: #706b61;
   --color-zinc-400: #57534e;
   --color-zinc-300: #44403c;
   --color-zinc-200: #292524;
@@ -31,6 +33,19 @@ html.light {
   --color-sky-400: #0284c7;
   --color-purple-300: #7e22ce;
   --color-purple-400: #9333ea;
+}
+
+/* Dark drafting-board theme */
+html.dark {
+  color-scheme: dark;
+  --board-bg: #0b0d11;
+  --board-dot: #232834;
+}
+
+body {
+  background-color: var(--board-bg, #0b0d11);
+  background-image: radial-gradient(var(--board-dot, #232834) 1px, transparent 1px);
+  background-size: 22px 22px;
 }
 
 /* Hide scrollbar utility for compact navbars */

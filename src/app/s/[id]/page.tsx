@@ -163,7 +163,7 @@ function SecretViewContent() {
   };
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col">
+    <div className="min-h-screen bg-transparent text-zinc-100 flex flex-col">
       <header className="border-b border-zinc-800/90 bg-zinc-950/90 px-4 sm:px-6 h-14 flex items-center justify-between">
         <Link
           href="/"
