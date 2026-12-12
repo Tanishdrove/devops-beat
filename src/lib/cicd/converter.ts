@@ -2,6 +2,19 @@ import * as yaml from "js-yaml";
 
 export type CicdFormat = "github" | "gitlab" | "jenkins" | "bitbucket" | "azure";
 
+export function detectPipelineFormat(input: string): CicdFormat | null {
+  const t = input.trim();
+  if (!t) return null;
+  if (/^\s*pipeline\s*\{/m.test(t) || /stage\s*\(\s*['"]/.test(t)) {
+    return "jenkins";
+  }
+  if (/^\s*pipelines\s*:/m.test(t)) return "bitbucket";
+  if (/^\s*pool\s*:/m.test(t) || /^\s*-\s*task\s*:/m.test(t)) return "azure";
+  if (/^\s*stages\s*:/m.test(t) && /^\s*script\s*:/m.test(t)) return "gitlab";
+  if (/^\s*jobs\s*:/m.test(t) && /runs-on\s*:/m.test(t)) return "github";
+  return null;
+}
+
 export interface PipelineJob {
   id: string;
   name: string;

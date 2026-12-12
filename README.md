@@ -46,6 +46,8 @@ docker compose up --build -d
 
 ## Zero-Cost Production Deployment ($0/month)
 
-1. Push to GitHub and import into **Vercel** (Hobby Free Tier).
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FTanishdrove%2Fdevops-beat&env=UPSTASH_REDIS_REST_URL,UPSTASH_REDIS_REST_TOKEN)
+
+1. Click **Deploy with Vercel** above (or import `Tanishdrove/devops-beat` into Vercel Hobby Free Tier).
 2. Create a free **Upstash Redis** database and add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to Vercel Environment Variables.
 3. Deploy — 5 of the 6 tools run 100% in the user's browser (zero server CPU), and Upstash handles ephemeral secret TTL + burn-on-read.

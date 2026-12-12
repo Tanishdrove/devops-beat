@@ -15,6 +15,7 @@ import { ArrowRightLeft, Clock, Flame, GitBranch, Code2, Plus, Search, ChevronDo
 import { exportElementAsPng } from "@/lib/exportImage";
 import { CodeEditor } from "@/components/CodeEditor";
 import {
+  detectPipelineFormat,
   parsePipeline,
   serializePipeline,
   type CicdFormat,
@@ -302,6 +303,7 @@ export function CicdStudio() {
   };
 
   const ir = useMemo(() => parsePipeline(code, sourceFormat), [code, sourceFormat]);
+  const detectedFormat = useMemo(() => detectPipelineFormat(code), [code]);
   const convertedCode = useMemo(
     () => serializePipeline(ir, targetFormat),
     [ir, targetFormat]
@@ -372,6 +374,21 @@ export function CicdStudio() {
           </select>
         </div>
       </div>
+
+      {detectedFormat && detectedFormat !== sourceFormat && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-300">
+          <span>
+            This looks like a <strong className="uppercase">{detectedFormat}</strong> pipeline.
+          </span>
+          <button
+            type="button"
+            onClick={() => setSourceFormat(detectedFormat)}
+            className="px-2.5 py-1 rounded-md bg-amber-500/20 hover:bg-amber-500/30 font-medium cursor-pointer"
+          >
+            Switch source to {detectedFormat.toUpperCase()}
+          </button>
+        </div>
+      )}
 
       {sourceFormat === "azure" && (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
@@ -606,6 +623,21 @@ export function CicdStudio() {
           )}
         </div>
       </div>
+
+      {detectedFormat && detectedFormat !== sourceFormat && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-300">
+          <span>
+            This looks like a <strong className="uppercase">{detectedFormat}</strong> pipeline.
+          </span>
+          <button
+            type="button"
+            onClick={() => setSourceFormat(detectedFormat)}
+            className="px-2.5 py-1 rounded-md bg-amber-500/20 hover:bg-amber-500/30 font-medium cursor-pointer"
+          >
+            Switch source to {detectedFormat.toUpperCase()}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

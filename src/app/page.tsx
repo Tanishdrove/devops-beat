@@ -9,6 +9,7 @@ import { DockerfileAnalyzer } from "@/components/tools/DockerfileAnalyzer";
 import { KubernetesLinter } from "@/components/tools/KubernetesLinter";
 import { CronDebugger } from "@/components/tools/CronDebugger";
 import { CidrPlanner } from "@/components/tools/CidrPlanner";
+import { CommandPalette } from "@/components/CommandPalette";
 
 const VALID_TOOLS = new Set<ToolId>([
   "secrets",
@@ -53,6 +54,7 @@ function WorkbenchContent() {
 
   return (
     <div className="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
+      <CommandPalette onSelectTool={handleSelectTool} />
       <Navbar activeTool={activeTool} onSelectTool={handleSelectTool} />
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 py-6">
@@ -66,6 +68,10 @@ function WorkbenchContent() {
 
       <footer className="border-t border-zinc-900 py-4 px-4 sm:px-6 text-center text-[11px] text-zinc-500">
         DevOps Beat — Analyzers &amp; converters run 100% in your browser. Secrets are AES-256-GCM encrypted client-side. Tip: Press{" "}
+        <kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
+          Ctrl+K
+        </kbd>{" "}
+        or{" "}
         <kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
           Alt+1..6
         </kbd>{" "}
