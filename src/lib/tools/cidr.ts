@@ -109,7 +109,12 @@ export function planVpcSubnets(
   vpcCidr: string,
   azCount: 2 | 3 = 3,
   subnetPrefixOffset = 4,
-  cloud: CloudProvider = "aws"
+  cloud: CloudProvider = "aws",
+  options: {
+    enableIgw?: boolean;
+    enableNat?: boolean;
+    disabledSubnets?: string[];
+  } = {}
 ): {
   info: CidrInfo;
   subnets: PlannedSubnet[];
@@ -118,6 +123,9 @@ export function planVpcSubnets(
   cloudNote: string;
   error?: string;
 } {
+  const enableIgw = options.enableIgw ?? true;
+  const enableNat = options.enableNat ?? true;
+  const disabledSet = new Set(options.disabledSubnets ?? []);
   const reservedPerSubnet = cloud === "gcp" ? 4 : 5;
   const cloudNote =
     cloud === "aws"
@@ -192,14 +200,16 @@ export function planVpcSubnets(
 
   const byTier = (t: PlannedSubnet["tier"]) =>
     subnets
-      .filter((s) => s.tier === t)
+      .filter((s) => s.tier === t && !disabledSet.has(s.name))
       .map((s) => `    "${s.cidr}", # ${s.name}`)
       .join("\n");
 
   const blockName = cloud === "azure" ? "vnet_cidr" : "vpc_cidr";
   const terraformLocals = `locals {
-  cloud    = "${cloud}"
-  ${blockName} = "${info.cidr}"
+  cloud              = "${cloud}"
+  ${blockName}           = "${info.cidr}"
+  enable_igw         = ${enableIgw}
+  enable_nat_gateway = ${enableNat}
 
   public_subnets = [
 ${byTier("Public")}

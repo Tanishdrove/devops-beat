@@ -1,32 +1,343 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Network, AlertCircle } from "lucide-react";
-import { planVpcSubnets, type CloudProvider } from "@/lib/tools/cidr";
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  MarkerType,
+  Position,
+  type Node,
+  type Edge,
+} from "@xyflow/react";
+import { Network, AlertCircle, Globe, Shield, Code2, List } from "lucide-react";
+import {
+  planVpcSubnets,
+  type CloudProvider,
+  type PlannedSubnet,
+} from "@/lib/tools/cidr";
 import { CodeEditor } from "@/components/CodeEditor";
 import { cn } from "@/lib/utils";
+
+function buildNetworkGraph(
+  cloud: CloudProvider,
+  vpcCidr: string,
+  subnets: PlannedSubnet[],
+  enableIgw: boolean,
+  enableNat: boolean,
+  disabledSet: Set<string>,
+  selectedSubnetName: string | null
+): { nodes: Node[]; edges: Edge[] } {
+  const nodes: Node[] = [];
+  const edges: Edge[] = [];
+
+  const gwLabel =
+    cloud === "aws"
+      ? "Internet Gateway"
+      : cloud === "azure"
+      ? "Azure Public Edge"
+      : "Cloud Internet Gateway";
+  const natLabel =
+    cloud === "aws"
+      ? "NAT Gateway"
+      : cloud === "azure"
+      ? "NAT Gateway"
+      : "Cloud NAT";
+  const vpcLabel =
+    cloud === "aws"
+      ? `AWS VPC (${vpcCidr})`
+      : cloud === "azure"
+      ? `Azure VNet (${vpcCidr})`
+      : `GCP VPC (${vpcCidr})`;
+
+  // Top: Internet / IGW node (clickable to toggle IGW)
+  nodes.push({
+    id: "igw",
+    position: { x: 220, y: 10 },
+    sourcePosition: Position.Bottom,
+    data: {
+      label: (
+        <div className="text-center">
+          <div className="text-[11px] font-semibold text-zinc-100">
+            {gwLabel}
+          </div>
+          <div className="text-[10px] text-emerald-300 mt-0.5">
+            {enableIgw ? "Active (click to disable)" : "Disabled (click to enable)"}
+          </div>
+        </div>
+      ),
+    },
+    style: {
+      width: 190,
+      borderRadius: 10,
+      padding: "8px 10px",
+      background: "var(--color-zinc-900)",
+      border: enableIgw
+        ? "1px solid var(--color-emerald-400)"
+        : "1px dashed var(--color-zinc-600)",
+      opacity: enableIgw ? 1 : 0.55,
+      cursor: "pointer",
+    },
+  });
+
+  // VPC / VNet header node
+  nodes.push({
+    id: "vpc",
+    position: { x: 20, y: 10 },
+    sourcePosition: Position.Bottom,
+    data: {
+      label: (
+        <div className="text-left">
+          <div className="text-[11px] font-semibold text-zinc-100 font-mono">
+            {vpcLabel}
+          </div>
+          <div className="text-[10px] text-zinc-400 mt-0.5">
+            {subnets.length - disabledSet.size} active subnets
+          </div>
+        </div>
+      ),
+    },
+    style: {
+      width: 175,
+      borderRadius: 10,
+      padding: "8px 10px",
+      background: "var(--color-zinc-900)",
+      border: "1px solid var(--color-zinc-700)",
+    },
+  });
+
+  // NAT Gateway node (clickable to toggle NAT)
+  nodes.push({
+    id: "nat",
+    position: { x: 220, y: 110 },
+    sourcePosition: Position.Bottom,
+    targetPosition: Position.Top,
+    data: {
+      label: (
+        <div className="text-center">
+          <div className="text-[11px] font-semibold text-zinc-100">
+            {natLabel}
+          </div>
+          <div className="text-[10px] text-sky-300 mt-0.5">
+            {enableNat ? "Active (click to toggle)" : "Disabled (click to enable)"}
+          </div>
+        </div>
+      ),
+    },
+    style: {
+      width: 190,
+      borderRadius: 10,
+      padding: "8px 10px",
+      background: "var(--color-zinc-900)",
+      border: enableNat && enableIgw
+        ? "1px solid var(--color-sky-400)"
+        : "1px dashed var(--color-zinc-600)",
+      opacity: enableNat && enableIgw ? 1 : 0.55,
+      cursor: "pointer",
+    },
+  });
+
+  if (enableIgw && enableNat) {
+    edges.push({
+      id: "igw->nat",
+      source: "igw",
+      target: "nat",
+      animated: true,
+      markerEnd: { type: MarkerType.ArrowClosed, color: "#38bdf8" },
+      style: { stroke: "#38bdf8", strokeWidth: 1.5 },
+    });
+  }
+
+  // Group subnets by tier into 3 columns: Public (x=10), Private (x=220), Database (x=430)
+  const tiers: PlannedSubnet["tier"][] = ["Public", "Private", "Database"];
+  const colX: Record<PlannedSubnet["tier"], number> = {
+    Public: 10,
+    Private: 220,
+    Database: 430,
+  };
+
+  for (const tier of tiers) {
+    const tierSubnets = subnets.filter((s) => s.tier === tier);
+    tierSubnets.forEach((s, idx) => {
+      const isDisabled = disabledSet.has(s.name);
+      const isSelected = selectedSubnetName === s.name;
+      const y = 215 + idx * 84;
+      const accentColor =
+        tier === "Public"
+          ? "var(--color-emerald-400)"
+          : tier === "Private"
+          ? "var(--color-sky-400)"
+          : "var(--color-amber-400)";
+
+      nodes.push({
+        id: `subnet:${s.name}`,
+        position: { x: colX[tier], y },
+        targetPosition: Position.Top,
+        data: {
+          label: (
+            <div className="text-left">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-zinc-400">
+                  {tier} • {s.az}
+                </span>
+                {isDisabled && (
+                  <span className="text-[9px] text-rose-400">OFF</span>
+                )}
+              </div>
+              <div className="font-mono text-xs font-semibold text-zinc-100 mt-0.5">
+                {s.cidr}
+              </div>
+              <div className="text-[10px] text-zinc-400">
+                {s.usableIps.toLocaleString()} usable IPs
+              </div>
+            </div>
+          ),
+        },
+        style: {
+          width: 185,
+          borderRadius: 10,
+          padding: "8px 10px",
+          background: "var(--color-zinc-900)",
+          border: isSelected
+            ? `2px solid ${accentColor}`
+            : isDisabled
+            ? "1px dashed var(--color-zinc-700)"
+            : `1px solid ${accentColor}`,
+          opacity: isDisabled ? 0.45 : 1,
+          cursor: "pointer",
+        },
+      });
+
+      if (!isDisabled) {
+        if (tier === "Public" && enableIgw) {
+          edges.push({
+            id: `igw->${s.name}`,
+            source: "igw",
+            target: `subnet:${s.name}`,
+            markerEnd: { type: MarkerType.ArrowClosed, color: "#10b981" },
+            style: { stroke: "#10b981", strokeWidth: 1.5 },
+          });
+        }
+        if (tier === "Private" && enableIgw && enableNat) {
+          edges.push({
+            id: `nat->${s.name}`,
+            source: "nat",
+            target: `subnet:${s.name}`,
+            markerEnd: { type: MarkerType.ArrowClosed, color: "#38bdf8" },
+            style: { stroke: "#38bdf8", strokeWidth: 1.5 },
+          });
+        }
+      }
+    });
+  }
+
+  // Connect Private -> Database (internal east-west)
+  const activePrivate = subnets.find(
+    (s) => s.tier === "Private" && !disabledSet.has(s.name)
+  );
+  const activeDb = subnets.filter(
+    (s) => s.tier === "Database" && !disabledSet.has(s.name)
+  );
+  if (activePrivate) {
+    for (const db of activeDb) {
+      edges.push({
+        id: `${activePrivate.name}->${db.name}`,
+        source: `subnet:${activePrivate.name}`,
+        target: `subnet:${db.name}`,
+        style: { stroke: "#f59e0b", strokeDasharray: "4 4", strokeWidth: 1.3 },
+      });
+    }
+  }
+
+  return { nodes, edges };
+}
 
 export function CidrPlanner() {
   const [vpcCidr, setVpcCidr] = useState("10.0.0.0/16");
   const [cloud, setCloud] = useState<CloudProvider>("aws");
   const [azCount, setAzCount] = useState<2 | 3>(3);
   const [offset, setOffset] = useState(4);
+  const [enableIgw, setEnableIgw] = useState(true);
+  const [enableNat, setEnableNat] = useState(true);
+  const [disabledSubnets, setDisabledSubnets] = useState<string[]>([]);
+  const [selectedSubnetName, setSelectedSubnetName] = useState<string | null>(
+    null
+  );
+  const [rightTab, setRightTab] = useState<"terraform" | "table">("terraform");
 
   const plan = useMemo(
-    () => planVpcSubnets(vpcCidr, azCount, offset, cloud),
-    [vpcCidr, azCount, offset, cloud]
+    () =>
+      planVpcSubnets(vpcCidr, azCount, offset, cloud, {
+        enableIgw,
+        enableNat,
+        disabledSubnets,
+      }),
+    [vpcCidr, azCount, offset, cloud, enableIgw, enableNat, disabledSubnets]
   );
+
+  const disabledSet = useMemo(
+    () => new Set(disabledSubnets),
+    [disabledSubnets]
+  );
+
+  const graph = useMemo(
+    () =>
+      buildNetworkGraph(
+        cloud,
+        plan.info.valid ? plan.info.cidr : vpcCidr,
+        plan.subnets,
+        enableIgw,
+        enableNat,
+        disabledSet,
+        selectedSubnetName
+      ),
+    [
+      cloud,
+      plan.info,
+      plan.subnets,
+      vpcCidr,
+      enableIgw,
+      enableNat,
+      disabledSet,
+      selectedSubnetName,
+    ]
+  );
+
+  const selectedSubnet = useMemo(
+    () => plan.subnets.find((s) => s.name === selectedSubnetName) || null,
+    [plan.subnets, selectedSubnetName]
+  );
+
+  const toggleSubnet = (name: string) => {
+    setDisabledSubnets((prev) =>
+      prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name]
+    );
+  };
+
+  const handleNodeClick = (_e: React.MouseEvent, node: Node) => {
+    if (node.id === "igw") {
+      setEnableIgw((v) => !v);
+      return;
+    }
+    if (node.id === "nat") {
+      setEnableNat((v) => !v);
+      return;
+    }
+    if (node.id.startsWith("subnet:")) {
+      const name = node.id.replace("subnet:", "");
+      setSelectedSubnetName(name);
+    }
+  };
 
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-semibold text-zinc-100">
-            VPC CIDR &amp; Subnet Planner
+            Multi-Cloud VPC CIDR &amp; Topology Planner
           </h1>
           <p className="text-xs text-zinc-400">
-            Carve Public, Private, and Database subnets across Availability Zones and export Terraform{" "}
-            <code className="text-emerald-400">locals</code>.
+            Click nodes in the network diagram to toggle IGW/NAT routing or enable/disable subnets—Terraform updates live.
           </p>
         </div>
 
@@ -50,7 +361,10 @@ export function CidrPlanner() {
           <select
             aria-label="Cloud provider"
             value={cloud}
-            onChange={(e) => setCloud(e.target.value as CloudProvider)}
+            onChange={(e) => {
+              setCloud(e.target.value as CloudProvider);
+              setSelectedSubnetName(null);
+            }}
             className="px-2.5 py-2 text-xs rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none"
           >
             <option value="aws">Cloud: AWS (AZ-scoped)</option>
@@ -99,7 +413,17 @@ export function CidrPlanner() {
             </div>
           )}
         </div>
-        <div className="text-[11px] text-zinc-400">{plan.cloudNote}</div>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+          <span>{plan.cloudNote}</span>
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center gap-1 text-emerald-300">
+              <Globe className="w-3 h-3" /> IGW: {enableIgw ? "On" : "Off"}
+            </span>
+            <span className="inline-flex items-center gap-1 text-sky-300">
+              <Shield className="w-3 h-3" /> NAT: {enableNat ? "On" : "Off"}
+            </span>
+          </div>
+        </div>
       </div>
 
       {plan.error ? (
@@ -109,48 +433,139 @@ export function CidrPlanner() {
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-zinc-800 bg-zinc-900/80 text-xs font-medium text-zinc-300">
-              Planned Subnets ({plan.subnets.length})
+          {/* Left: Interactive Topology Diagram */}
+          <div className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[500px]">
+            <div className="px-4 py-2.5 border-b border-zinc-800 bg-zinc-900/80 flex items-center justify-between">
+              <span className="text-xs font-medium text-zinc-200">
+                Interactive Network Topology
+              </span>
+              <span className="text-[11px] text-zinc-400">
+                Click IGW, NAT, or any Subnet
+              </span>
             </div>
-            <div className="divide-y divide-zinc-800/70 max-h-[380px] overflow-y-auto">
-              {plan.subnets.map((s) => (
-                <div
-                  key={s.name}
-                  className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={cn(
-                        "px-2 py-0.5 rounded text-[10px] font-medium shrink-0",
-                        s.tier === "Public"
-                          ? "bg-emerald-500/15 text-emerald-300"
-                          : s.tier === "Private"
-                          ? "bg-sky-500/15 text-sky-300"
-                          : "bg-amber-500/15 text-amber-300"
-                      )}
-                    >
-                      {s.tier}
-                    </span>
-                    <span className="font-mono text-zinc-200 truncate">
-                      {s.cidr}
-                    </span>
+
+            <div className="flex-1 bg-zinc-950/70">
+              <ReactFlow
+                nodes={graph.nodes}
+                edges={graph.edges}
+                onNodeClick={handleNodeClick}
+                fitView
+                proOptions={{ hideAttribution: true }}
+              >
+                <Background color="#27272a" gap={18} />
+                <Controls />
+              </ReactFlow>
+            </div>
+
+            {selectedSubnet && (
+              <div className="border-t border-zinc-800 bg-zinc-900/95 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div>
+                  <div className="font-mono font-semibold text-zinc-100">
+                    {selectedSubnet.name} ({selectedSubnet.cidr})
                   </div>
-                  <div className="text-right font-mono text-[11px] text-zinc-400 shrink-0">
-                    {s.usableIps.toLocaleString()} hosts
+                  <div className="text-[11px] text-zinc-400 font-mono">
+                    Range: {selectedSubnet.range} • {selectedSubnet.usableIps.toLocaleString()} usable IPs
                   </div>
                 </div>
-              ))}
-            </div>
+                <button
+                  type="button"
+                  onClick={() => toggleSubnet(selectedSubnet.name)}
+                  className={cn(
+                    "px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors",
+                    disabledSet.has(selectedSubnet.name)
+                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                      : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                  )}
+                >
+                  {disabledSet.has(selectedSubnet.name)
+                    ? "Enable Subnet"
+                    : "Disable Subnet"}
+                </button>
+              </div>
+            )}
           </div>
 
-          <CodeEditor
-            label="vpc-subnets.tf"
-            value={plan.terraformLocals}
-            readOnly
-            minHeight="h-[340px]"
-            downloadFilename="vpc-subnets.tf"
-          />
+          {/* Right: Terraform & Subnet Table */}
+          <div className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[500px]">
+            <div className="px-4 py-2 border-b border-zinc-800 bg-zinc-900/80 flex items-center justify-between">
+              <div className="flex items-center gap-1 p-0.5 rounded-lg bg-zinc-950 border border-zinc-800">
+                <button
+                  type="button"
+                  onClick={() => setRightTab("terraform")}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer",
+                    rightTab === "terraform"
+                      ? "bg-zinc-800 text-emerald-300"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  )}
+                >
+                  <Code2 className="w-3.5 h-3.5" />
+                  Terraform
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRightTab("table")}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer",
+                    rightTab === "table"
+                      ? "bg-zinc-800 text-sky-300"
+                      : "text-zinc-400 hover:text-zinc-200"
+                  )}
+                >
+                  <List className="w-3.5 h-3.5" />
+                  Subnets ({plan.subnets.length})
+                </button>
+              </div>
+            </div>
+
+            {rightTab === "terraform" ? (
+              <CodeEditor
+                label="vpc-subnets.tf"
+                value={plan.terraformLocals}
+                readOnly
+                minHeight="h-[445px]"
+                className="border-0 rounded-none"
+                downloadFilename="vpc-subnets.tf"
+              />
+            ) : (
+              <div className="flex-1 divide-y divide-zinc-800/70 overflow-y-auto">
+                {plan.subnets.map((s) => {
+                  const isDisabled = disabledSet.has(s.name);
+                  return (
+                    <div
+                      key={s.name}
+                      onClick={() => setSelectedSubnetName(s.name)}
+                      className={cn(
+                        "px-4 py-2.5 flex items-center justify-between gap-3 text-xs cursor-pointer hover:bg-zinc-800/40",
+                        isDisabled && "opacity-45"
+                      )}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={cn(
+                            "px-2 py-0.5 rounded text-[10px] font-medium shrink-0",
+                            s.tier === "Public"
+                              ? "bg-emerald-500/15 text-emerald-300"
+                              : s.tier === "Private"
+                              ? "bg-sky-500/15 text-sky-300"
+                              : "bg-amber-500/15 text-amber-300"
+                          )}
+                        >
+                          {s.tier}
+                        </span>
+                        <span className="font-mono text-zinc-200 truncate">
+                          {s.cidr}
+                        </span>
+                      </div>
+                      <div className="text-right font-mono text-[11px] text-zinc-400 shrink-0">
+                        {s.usableIps.toLocaleString()} hosts
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
