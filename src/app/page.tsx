@@ -7,12 +7,16 @@ import { SecretSharer } from "@/components/tools/SecretSharer";
 import { CicdStudio } from "@/components/tools/CicdStudio";
 import { DockerfileAnalyzer } from "@/components/tools/DockerfileAnalyzer";
 import { KubernetesLinter } from "@/components/tools/KubernetesLinter";
+import { CronDebugger } from "@/components/tools/CronDebugger";
+import { CidrPlanner } from "@/components/tools/CidrPlanner";
 
 const VALID_TOOLS = new Set<ToolId>([
   "secrets",
   "cicd",
   "dockerfile",
   "kubernetes",
+  "cron",
+  "cidr",
 ]);
 
 function WorkbenchContent() {
@@ -35,6 +39,8 @@ function WorkbenchContent() {
         "2": "cicd",
         "3": "dockerfile",
         "4": "kubernetes",
+        "5": "cron",
+        "6": "cidr",
       };
       if (map[e.key]) {
         e.preventDefault();
@@ -54,12 +60,14 @@ function WorkbenchContent() {
         {activeTool === "cicd" && <CicdStudio />}
         {activeTool === "dockerfile" && <DockerfileAnalyzer />}
         {activeTool === "kubernetes" && <KubernetesLinter />}
+        {activeTool === "cron" && <CronDebugger />}
+        {activeTool === "cidr" && <CidrPlanner />}
       </main>
 
       <footer className="border-t border-zinc-900 py-4 px-4 sm:px-6 text-center text-[11px] text-zinc-500">
         DevOps Beat — Analyzers &amp; converters run 100% in your browser. Secrets are AES-256-GCM encrypted client-side. Tip: Press{" "}
         <kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
-          Alt+1..4
+          Alt+1..6
         </kbd>{" "}
         to switch tools.
       </footer>

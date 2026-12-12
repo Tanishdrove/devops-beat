@@ -8,11 +8,19 @@ import {
   Container,
   Boxes,
   Terminal,
+  CalendarClock,
+  Network,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
-export type ToolId = "secrets" | "cicd" | "dockerfile" | "kubernetes";
+export type ToolId =
+  | "secrets"
+  | "cicd"
+  | "dockerfile"
+  | "kubernetes"
+  | "cron"
+  | "cidr";
 
 interface NavbarProps {
   activeTool: ToolId;
@@ -29,6 +37,8 @@ const TOOLS: {
   { id: "cicd", label: "CI/CD & DAG", shortLabel: "CI/CD", icon: GitBranch },
   { id: "dockerfile", label: "Dockerfile Lint", shortLabel: "Docker", icon: Container },
   { id: "kubernetes", label: "K8s / Helm Lint", shortLabel: "K8s", icon: Boxes },
+  { id: "cron", label: "Cron / systemd", shortLabel: "Cron", icon: CalendarClock },
+  { id: "cidr", label: "VPC CIDR", shortLabel: "CIDR", icon: Network },
 ];
 
 export function Navbar({ activeTool, onSelectTool }: NavbarProps) {

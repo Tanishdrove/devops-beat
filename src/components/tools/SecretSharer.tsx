@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import {
   Check,
   Copy,
@@ -10,6 +11,7 @@ import {
   ShieldCheck,
   ExternalLink,
   RefreshCw,
+  QrCode,
 } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
 import { encryptSecret, type SecretFormat } from "@/lib/crypto/secret";
@@ -78,7 +80,24 @@ export function SecretSharer() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [showQr, setShowQr] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!shareUrl) {
+      return;
+    }
+    let cancelled = false;
+    QRCode.toDataURL(shareUrl, { width: 168, margin: 1 })
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [shareUrl]);
 
   const activePreset = FORMAT_PRESETS.find((p) => p.id === format)!;
 
@@ -200,11 +219,35 @@ export function SecretSharer() {
               <ExternalLink className="w-3.5 h-3.5" />
               Test
             </a>
+            {qrDataUrl && (
+              <button
+                type="button"
+                onClick={() => setShowQr((v) => !v)}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs transition-colors cursor-pointer"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                {showQr ? "Hide QR" : "QR"}
+              </button>
+            )}
           </div>
+
+          {showQr && qrDataUrl && (
+            <div className="inline-flex flex-col items-center gap-1.5 p-3 rounded-xl bg-white border border-zinc-800">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={qrDataUrl} alt="Secret link QR code" className="w-36 h-36" />
+              <span className="text-[10px] text-zinc-600 font-medium">
+                Scan on mobile device
+              </span>
+            </div>
+          )}
 
           <button
             type="button"
-            onClick={() => setShareUrl(null)}
+            onClick={() => {
+              setShareUrl(null);
+              setQrDataUrl(null);
+              setShowQr(false);
+            }}
             className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />

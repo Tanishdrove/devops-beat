@@ -1,0 +1,112 @@
+import { describe, expect, it } from "vitest";
+import { analyzeDockerfile, autoFixDockerfile } from "@/lib/analyzers/dockerfile";
+import { lintKubernetesManifest } from "@/lib/analyzers/kubernetes";
+import { parsePipeline, serializePipeline } from "@/lib/cicd/converter";
+import { analyzeCron } from "@/lib/tools/cron";
+import { planVpcSubnets } from "@/lib/tools/cidr";
+
+describe("Dockerfile Analyzer", () => {
+  it("flags :latest, root user, and cache-busting COPY . .", () => {
+    const df = `FROM node:latest
+WORKDIR /app
+COPY . .
+RUN npm install
+CMD ["npm", "start"]`;
+    const res = analyzeDockerfile(df);
+    expect(res.findings.some((f) => f.id === "latest-tag")).toBe(true);
+    expect(res.findings.some((f) => f.id === "root-user")).toBe(true);
+    expect(res.findings.some((f) => f.id === "cache-busting-copy")).toBe(true);
+    expect(res.score).toBeLessThan(80);
+  });
+
+  it("autoFixDockerfile adds non-root USER and pins :latest", () => {
+    const df = `FROM node:latest\nADD . .\nCMD ["node", "server.js"]`;
+    const fixed = autoFixDockerfile(df);
+    expect(fixed).toContain("FROM node:20-alpine");
+    expect(fixed).toContain("COPY . .");
+    expect(fixed).toContain("USER app");
+  });
+});
+
+describe("Kubernetes / Helm Linter", () => {
+  it("flags deprecated APIs and respects Helm templates", () => {
+    const manifest = `apiVersion: apps/v1beta1
+kind: Deployment
+metadata:
+  name: {{ include "app.name" . }}
+spec:
+  template:
+    spec:
+      containers:
+        - name: api
+          image: myorg/api:latest`;
+    const res = lintKubernetesManifest(manifest, "restricted");
+    expect(res.isHelmTemplate).toBe(true);
+    expect(res.findings.some((f) => f.category === "Deprecation")).toBe(true);
+    expect(res.findings.some((f) => f.title.includes(":latest"))).toBe(true);
+  });
+});
+
+describe("CI/CD Converter & DAG", () => {
+  it("parses Bitbucket parallel steps and computes critical path", () => {
+    const bb = `image: node:22-alpine
+pipelines:
+  default:
+    - parallel:
+        - step:
+            name: Lint
+            script:
+              - npm run lint
+        - step:
+            name: Test
+            script:
+              - npm test
+    - step:
+        name: Deploy
+        script:
+          - helm upgrade app ./chart`;
+    const ir = parsePipeline(bb, "bitbucket");
+    expect(ir.jobs).toHaveLength(3);
+    expect(ir.criticalPath.length).toBe(2);
+    const azureOut = serializePipeline(ir, "azure");
+    expect(azureOut).toContain("HelmDeploy@0");
+  });
+
+  it("parses Azure DevOps stages with Marketplace tasks", () => {
+    const az = `trigger: [main]
+stages:
+  - stage: Build
+    jobs:
+      - job: docker
+        steps:
+          - task: Docker@2
+            inputs:
+              command: buildAndPush`;
+    const ir = parsePipeline(az, "azure");
+    expect(ir.jobs[0].steps[0]).toContain("Docker@2 (buildAndPush)");
+  });
+});
+
+describe("Cron & systemd Debugger", () => {
+  it("computes next runs and systemd OnCalendar", () => {
+    const res = analyzeCron("*/15 * * * 1-5", 5, new Date("2026-01-05T10:00:00Z"));
+    expect(res.valid).toBe(true);
+    expect(res.nextRuns).toHaveLength(5);
+    expect(res.systemdOnCalendar).toContain("0/15");
+  });
+
+  it("rejects invalid cron expressions", () => {
+    const res = analyzeCron("invalid cron");
+    expect(res.valid).toBe(false);
+  });
+});
+
+describe("VPC CIDR Planner", () => {
+  it("carves 9 subnets for 3 AZs and outputs Terraform locals", () => {
+    const plan = planVpcSubnets("10.0.0.0/16", 3, 4);
+    expect(plan.error).toBeUndefined();
+    expect(plan.subnets).toHaveLength(9);
+    expect(plan.subnets[0].cidr).toBe("10.0.0.0/20");
+    expect(plan.terraformLocals).toContain("public_subnets");
+  });
+});
