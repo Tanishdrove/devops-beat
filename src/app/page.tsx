@@ -12,6 +12,10 @@ import { CidrPlanner } from "@/components/tools/CidrPlanner";
 import { TerraformPlanAnalyzer } from "@/components/tools/TerraformPlanAnalyzer";
 import { CertJwtDecoder } from "@/components/tools/CertJwtDecoder";
 import { PostmortemBuilder } from "@/components/tools/PostmortemBuilder";
+import { IamRbacAnalyzer } from "@/components/tools/IamRbacAnalyzer";
+import { SloCalculator } from "@/components/tools/SloCalculator";
+import { ConfigGenerator } from "@/components/tools/ConfigGenerator";
+import { RegexLogTester } from "@/components/tools/RegexLogTester";
 import { HomeOverview } from "@/components/HomeOverview";
 import { CommandPalette } from "@/components/CommandPalette";
 
@@ -26,6 +30,10 @@ const VALID_TOOLS = new Set<ToolId>([
   "terraform",
   "certjwt",
   "postmortem",
+  "iamrbac",
+  "slo",
+  "configgen",
+  "regexlog",
 ]);
 
 function WorkbenchContent() {
@@ -90,6 +98,10 @@ function WorkbenchContent() {
         {activeTool === "terraform" && <TerraformPlanAnalyzer />}
         {activeTool === "certjwt" && <CertJwtDecoder />}
         {activeTool === "postmortem" && <PostmortemBuilder />}
+        {activeTool === "iamrbac" && <IamRbacAnalyzer />}
+        {activeTool === "slo" && <SloCalculator />}
+        {activeTool === "configgen" && <ConfigGenerator />}
+        {activeTool === "regexlog" && <RegexLogTester />}
       </main>
 
       <footer className="border-t border-zinc-900 py-4 px-4 sm:px-6 text-center text-[11px] text-zinc-500">

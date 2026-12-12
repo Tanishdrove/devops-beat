@@ -3,6 +3,10 @@ import { analyzeTerraformPlan } from "@/lib/analyzers/terraformPlan";
 import { envToGhSecretCli, envToK8sSecretYaml } from "@/lib/crypto/envExport";
 import { decodeJwt, verifyHmacJwt } from "@/lib/tools/certJwt";
 import { generatePostmortemMarkdown } from "@/lib/tools/postmortem";
+import { analyzeIamOrRbac } from "@/lib/analyzers/iamRbac";
+import { calculateSloBudget } from "@/lib/tools/slo";
+import { generateNginxConfig, generateSystemdUnit } from "@/lib/tools/configGen";
+import { runDevopsRegex } from "@/lib/tools/regexLog";
 import { analyzeDockerfile, autoFixDockerfile } from "@/lib/analyzers/dockerfile";
 import {
   autoFixKubernetesManifest,
@@ -316,5 +320,63 @@ describe("Cert/JWT Decoder & Postmortem Builder", () => {
     expect(md).toContain("# Incident Postmortem: DB Outage");
     expect(md).toContain("`SEV-1`");
     expect(md).toContain("**[P0]** Increase pool");
+  });
+});
+
+describe("IAM/RBAC, SLO, ConfigGen & Regex Tools", () => {
+  it("flags wildcard AWS IAM policies and K8s RBAC secrets", () => {
+    const iam = analyzeIamOrRbac(
+      JSON.stringify({
+        Statement: [{ Effect: "Allow", Action: "*", Resource: "*" }],
+      })
+    );
+    expect(iam.kind).toBe("aws-iam");
+    expect(iam.findings.some((f) => f.severity === "critical")).toBe(true);
+
+    const rbac = analyzeIamOrRbac(
+      `kind: Role\nrules:\n  - apiGroups: [""]\n    resources: ["secrets"]\n    verbs: ["get", "*"]`
+    );
+    expect(rbac.kind).toBe("k8s-rbac");
+    expect(rbac.findings.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("calculates SLO downtime budgets and Prometheus alert YAML", () => {
+    const res = calculateSloBudget(99.9, "checkout");
+    expect(res.monthlyDowntime).toBe("43m 12s");
+    expect(res.prometheusAlertYaml).toContain("checkout_HighErrorBudgetBurnFast");
+  });
+
+  it("generates hardened Nginx and systemd configs", () => {
+    const nginx = generateNginxConfig({
+      domain: "api.test.io",
+      upstreamPort: 8080,
+      enableTls: true,
+      enableWebSockets: true,
+      enableSecurityHeaders: true,
+      rateLimitRps: 10,
+    });
+    expect(nginx).toContain("listen 443 ssl http2");
+    expect(nginx).toContain("proxy_pass http://127.0.0.1:8080");
+
+    const unit = generateSystemdUnit({
+      serviceName: "api",
+      description: "API",
+      user: "app",
+      workingDir: "/opt/api",
+      execStart: "/usr/bin/node index.js",
+      hardened: true,
+    });
+    expect(unit).toContain("NoNewPrivileges=true");
+    expect(unit).toContain("ProtectSystem=strict");
+  });
+
+  it("extracts named capture groups from logs via regex", () => {
+    const res = runDevopsRegex(
+      String.raw`(?<ip>\d+\.\d+\.\d+\.\d+) (?<code >\d{3})`.replace("code >", "code>"),
+      "g",
+      "10.0.0.5 502"
+    );
+    expect(res.valid).toBe(true);
+    expect(res.matches[0]?.groups?.ip).toBe("10.0.0.5");
   });
 });

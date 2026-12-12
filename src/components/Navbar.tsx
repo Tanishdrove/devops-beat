@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ShieldCheck,
   Lock,
@@ -13,6 +13,11 @@ import {
   GitCompare,
   KeyRound,
   FileText,
+  ShieldAlert,
+  Gauge,
+  ServerCog,
+  Regex,
+  ChevronDown,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -27,14 +32,18 @@ export type ToolId =
   | "cidr"
   | "terraform"
   | "certjwt"
-  | "postmortem";
+  | "postmortem"
+  | "iamrbac"
+  | "slo"
+  | "configgen"
+  | "regexlog";
 
 interface NavbarProps {
   activeTool: ToolId;
   onSelectTool: (tool: ToolId) => void;
 }
 
-const TOOLS: {
+const PRIMARY_TOOLS: {
   id: ToolId;
   label: string;
   shortLabel: string;
@@ -47,18 +56,47 @@ const TOOLS: {
   { id: "cron", label: "Cron", shortLabel: "Cron", icon: CalendarClock },
   { id: "cidr", label: "VPC", shortLabel: "VPC", icon: Network },
   { id: "terraform", label: "TF Plan", shortLabel: "TF", icon: GitCompare },
-  { id: "certjwt", label: "Cert/JWT", shortLabel: "JWT", icon: KeyRound },
-  { id: "postmortem", label: "SRE Docs", shortLabel: "SRE", icon: FileText },
+];
+
+const MORE_TOOLS: {
+  id: ToolId;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: "certjwt", label: "Cert / JWT Decoder", icon: KeyRound },
+  { id: "postmortem", label: "SRE Postmortem", icon: FileText },
+  { id: "iamrbac", label: "IAM & RBAC Lint", icon: ShieldAlert },
+  { id: "slo", label: "SLO & Error Budget", icon: Gauge },
+  { id: "configgen", label: "Nginx & systemd", icon: ServerCog },
+  { id: "regexlog", label: "Log & Regex Tester", icon: Regex },
 ];
 
 export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement>(null);
+
+  const isMoreActive = MORE_TOOLS.some((t) => t.id === activeTool);
+
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDocClick);
+    return () => document.removeEventListener("mousedown", onDocClick);
+  }, []);
+
   return (
     <header className="sticky top-0 z-40 border-b border-zinc-800/90 bg-zinc-950">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
         {/* Brand (click to return to Overview) */}
         <button
           type="button"
-          onClick={() => onSelectTool("home")}
+          onClick={() => {
+            onSelectTool("home");
+            setMoreOpen(false);
+          }}
           className="flex items-center gap-2.5 shrink-0 text-left cursor-pointer hover:opacity-90"
           title="DevOps Beat Home / Overview"
         >
@@ -76,32 +114,82 @@ export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
         </button>
 
         {/* Tool Switcher */}
-        <nav
-          aria-label="DevOps Tools"
-          className="no-scrollbar flex items-center gap-0.5 p-1 rounded-xl bg-zinc-900/90 border border-zinc-800 overflow-x-auto"
-        >
-          {TOOLS.map((tool) => {
-            const Icon = tool.icon;
-            const active = activeTool === tool.id;
-            return (
-              <button
-                key={tool.id}
-                type="button"
-                onClick={() => onSelectTool(tool.id)}
-                className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer",
-                  active
-                    ? "bg-zinc-800 text-emerald-300 shadow-sm border border-zinc-700/70"
-                    : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 border border-transparent"
-                )}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden md:inline">{tool.label}</span>
-                <span className="md:hidden">{tool.shortLabel}</span>
-              </button>
-            );
-          })}
-        </nav>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <nav
+            aria-label="DevOps Tools"
+            className="no-scrollbar flex items-center gap-0.5 p-1 rounded-xl bg-zinc-900/90 border border-zinc-800 overflow-x-auto"
+          >
+            {PRIMARY_TOOLS.map((tool) => {
+              const Icon = tool.icon;
+              const active = activeTool === tool.id;
+              return (
+                <button
+                  key={tool.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectTool(tool.id);
+                    setMoreOpen(false);
+                  }}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer",
+                    active
+                      ? "bg-zinc-800 text-emerald-300 shadow-sm border border-zinc-700/70"
+                      : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 border border-transparent"
+                  )}
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden md:inline">{tool.label}</span>
+                  <span className="md:hidden">{tool.shortLabel}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* More Tools Dropdown (keeps navbar single-line with 13 tools) */}
+          <div ref={moreRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setMoreOpen((v) => !v)}
+              className={cn(
+                "inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer",
+                isMoreActive
+                  ? "bg-zinc-800 text-emerald-300 border-zinc-700"
+                  : "bg-zinc-900 text-zinc-300 border-zinc-800 hover:bg-zinc-800"
+              )}
+            >
+              <span>More (6)</span>
+              <ChevronDown className="w-3.5 h-3.5" />
+            </button>
+
+            {moreOpen && (
+              <div className="absolute right-0 mt-2 w-56 rounded-xl border border-zinc-800 bg-zinc-900 p-1.5 shadow-xl z-50">
+                {MORE_TOOLS.map((tool) => {
+                  const Icon = tool.icon;
+                  const active = activeTool === tool.id;
+                  return (
+                    <button
+                      key={tool.id}
+                      type="button"
+                      onClick={() => {
+                        onSelectTool(tool.id);
+                        setMoreOpen(false);
+                      }}
+                      className={cn(
+                        "w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-left cursor-pointer",
+                        active
+                          ? "bg-zinc-800 text-emerald-300"
+                          : "text-zinc-300 hover:bg-zinc-800/70"
+                      )}
+                    >
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span>{tool.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
 
         {/* Privacy Badge, GitHub & Theme Toggle */}
         <div className="flex items-center gap-2 shrink-0">

@@ -4,7 +4,7 @@
 
 **Live Website:** [https://devops-beat.vercel.app](https://devops-beat.vercel.app)
 
-A unified, privacy-first **9-in-1 DevOps Workbench** built with Next.js, Tailwind CSS, Web Crypto API, and React Flow.
+A unified, privacy-first **13-in-1 DevOps Workbench** built with Next.js, Tailwind CSS, Web Crypto API, and React Flow.
 
 ## Tools Included
 
@@ -37,7 +37,19 @@ A unified, privacy-first **9-in-1 DevOps Workbench** built with Next.js, Tailwin
    - Decodes JWT headers/claims with expiry & `alg: none` checks, and parses X.509 PEM certificates (Subject, Issuer, validity dates, SANs) 100% locally.
 
 9. **SRE Incident Postmortem Builder**
-   - Guided blameless postmortem generator (severity, impact, root cause, 5 Whys, UTC timeline, action items) with Markdown export.
+   - Guided blameless postmortem generator (severity, impact, root cause, 5 Whys, UTC timeline, action items) with live Preview & Markdown export.
+
+10. **AWS IAM & K8s RBAC Least-Privilege Analyzer**
+    - Flags wildcard `Action:*` / `Resource:*`, `PassRole`, `pods/exec`, and `secrets` read access in IAM JSON and K8s Role/ClusterRole YAML.
+
+11. **SLO & Error Budget Calculator**
+    - Computes daily, weekly, monthly, and annual downtime budgets and generates Prometheus multi-window burn-rate alert YAML.
+
+12. **Nginx & `systemd` Unit Generator**
+    - Generates production Nginx reverse-proxy configs (TLS, rate limiting, WebSockets, security headers) and hardened `systemd` `.service` units.
+
+13. **DevOps Log & Regex Tester**
+    - Tests regexes & named capture groups against Nginx, Kubernetes, IPv4, and SemVer logs 100% locally.
 
 ## Run Locally
 

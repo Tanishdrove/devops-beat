@@ -13,6 +13,10 @@ import {
   Home,
   KeyRound,
   FileText,
+  ShieldAlert,
+  Gauge,
+  ServerCog,
+  Regex,
   SunMoon,
 } from "lucide-react";
 import type { ToolId } from "@/components/Navbar";
@@ -98,6 +102,34 @@ const COMMANDS: {
     hint: "Alt+9 • 5 Whys, UTC timeline & Markdown",
     tool: "postmortem",
     icon: FileText,
+  },
+  {
+    id: "iamrbac",
+    label: "AWS IAM & K8s RBAC Analyzer",
+    hint: "Flag wildcards & privilege escalation",
+    tool: "iamrbac",
+    icon: ShieldAlert,
+  },
+  {
+    id: "slo",
+    label: "SLO & Error Budget Calculator",
+    hint: "Downtime budgets & Prometheus alerts",
+    tool: "slo",
+    icon: Gauge,
+  },
+  {
+    id: "configgen",
+    label: "Nginx & systemd Unit Generator",
+    hint: "TLS proxy & hardened .service units",
+    tool: "configgen",
+    icon: ServerCog,
+  },
+  {
+    id: "regexlog",
+    label: "DevOps Log & Regex Tester",
+    hint: "Test patterns on Nginx & K8s logs",
+    tool: "regexlog",
+    icon: Regex,
   },
   {
     id: "theme",

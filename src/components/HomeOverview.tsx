@@ -10,6 +10,10 @@ import {
   GitCompare,
   KeyRound,
   FileText,
+  ShieldAlert,
+  Gauge,
+  ServerCog,
+  Regex,
   Lock,
   Network,
   ShieldCheck,
@@ -157,6 +161,62 @@ const FEATURES: {
     icon: FileText,
     accent: "text-amber-400",
   },
+  {
+    id: "iamrbac",
+    title: "AWS IAM & K8s RBAC Analyzer",
+    badge: "Least Privilege",
+    description:
+      "Inspect AWS IAM JSON policies and Kubernetes Role/ClusterRole YAML for wildcard and escalation risks.",
+    highlights: [
+      "Detects Action:* & Resource:* wildcards",
+      "Flags PassRole / pods/exec / secrets",
+      "Clean parsed permissions table",
+    ],
+    icon: ShieldAlert,
+    accent: "text-rose-400",
+  },
+  {
+    id: "slo",
+    title: "SLO & Error Budget Calculator",
+    badge: "Prometheus",
+    description:
+      "Compute daily, weekly, monthly, and annual downtime budgets and generate multi-window burn-rate alerts.",
+    highlights: [
+      "99.0% to 99.99% quick presets",
+      "Exact error budget duration math",
+      "Copyable Prometheus alert rules YAML",
+    ],
+    icon: Gauge,
+    accent: "text-emerald-400",
+  },
+  {
+    id: "configgen",
+    title: "Nginx & systemd Unit Generator",
+    badge: "Hardened",
+    description:
+      "Generate production Nginx reverse-proxy configs and security-hardened systemd .service units.",
+    highlights: [
+      "TLS redirect, WebSockets & rate limits",
+      "NoNewPrivileges & ProtectSystem=strict",
+      "1-click Copy or Save config file",
+    ],
+    icon: ServerCog,
+    accent: "text-sky-400",
+  },
+  {
+    id: "regexlog",
+    title: "DevOps Log & Regex Tester",
+    badge: "100% Local",
+    description:
+      "Test regexes and named capture groups against Nginx access logs, K8s pod lists, and SemVer tags.",
+    highlights: [
+      "Built-in Nginx, IPv4, K8s & SemVer presets",
+      "Highlights named capture groups",
+      "Instant local match extraction",
+    ],
+    icon: Regex,
+    accent: "text-purple-400",
+  },
 ];
 
 export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
@@ -180,7 +240,7 @@ export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
             DevOps Beat — Privacy-First DevOps Workbench
           </h1>
           <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-            Nine everyday DevOps utilities in one fast, distraction-free sketch board.
+            Thirteen everyday DevOps utilities in one fast, distraction-free sketch board.
             Your Dockerfiles, Kubernetes manifests, CI/CD pipelines, Terraform plans, and{" "}
             <code className="text-emerald-400">.env</code> files are processed right in your browser.
           </p>
@@ -222,7 +282,7 @@ export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
-            9 Included Tools — Click any card to launch
+            13 Included Tools — Click any card to launch
           </h2>
           <span className="hidden sm:inline text-xs text-zinc-500">
             Shortcuts: <code className="text-zinc-300">Ctrl+K</code> or{" "}
@@ -272,7 +332,7 @@ export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
                 <div className="flex items-center justify-between pt-2 border-t border-zinc-800/80 text-xs font-medium text-emerald-400">
                   <span>Open tool</span>
                   <span className="font-mono text-[11px] text-zinc-500">
-                    Alt+{idx + 1} →
+                    {idx < 9 ? `Alt+${idx + 1} →` : "Launch →"}
                   </span>
                 </div>
               </button>
