@@ -35,6 +35,7 @@ function SecretViewContent() {
   const [maskEnv, setMaskEnv] = useState(true);
   const [copiedExport, setCopiedExport] = useState(false);
   const [remainingViews, setRemainingViews] = useState<number>(0);
+  const [unlimited, setUnlimited] = useState<boolean>(false);
 
   useEffect(() => {
     if (!id) return;
@@ -48,11 +49,13 @@ function SecretViewContent() {
           exists: boolean;
           hasPassphrase?: boolean;
           format?: string;
+          unlimited?: boolean;
         };
         if (!data.exists) {
           setStatus("burned");
         } else {
           setHasPassphrase(Boolean(data.hasPassphrase));
+          setUnlimited(Boolean(data.unlimited));
           if (data.format) setFormat(data.format);
           setStatus("ready");
         }
@@ -77,10 +80,12 @@ function SecretViewContent() {
       const data = (await res.json()) as {
         payload: EncryptedPayload;
         remainingViews?: number;
+        unlimited?: boolean;
       };
       setPayload(data.payload);
       setFormat(data.payload.format);
       setRemainingViews(data.remainingViews ?? 0);
+      setUnlimited(Boolean(data.unlimited));
 
       if (data.payload.hasPassphrase) {
         setStatus("passphrase");
@@ -188,11 +193,19 @@ function SecretViewContent() {
                   You received an encrypted {format.toUpperCase()} secret
                 </h1>
                 <p className="text-xs text-zinc-400 max-w-md mx-auto">
-                  Clicking reveal will fetch the ciphertext,{" "}
-                  <strong className="text-zinc-200">
-                    permanently burn it from the server
-                  </strong>
-                  , and decrypt it locally in your browser.
+                  {unlimited ? (
+                    <>
+                      Clicking reveal will decrypt this secret locally in your browser (it remains available until its mandatory expiry).
+                    </>
+                  ) : (
+                    <>
+                      Clicking reveal will fetch the ciphertext,{" "}
+                      <strong className="text-zinc-200">
+                        permanently burn it from the server
+                      </strong>
+                      , and decrypt it locally in your browser.
+                    </>
+                  )}
                   {hasPassphrase ? " A passphrase is required." : ""}
                 </p>
               </div>
@@ -202,7 +215,7 @@ function SecretViewContent() {
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer"
               >
                 <Lock className="w-3.5 h-3.5" />
-                Reveal &amp; Burn Secret
+                {unlimited ? "Reveal Secret" : "Reveal & Burn Secret"}
               </button>
             </div>
           )}
@@ -243,7 +256,9 @@ function SecretViewContent() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                    {remainingViews > 0
+                    {unlimited
+                      ? "No burn limit (expires at TTL)"
+                      : remainingViews > 0
                       ? `${remainingViews} view${remainingViews > 1 ? "s" : ""} remaining`
                       : "Burned from server"}
                   </span>

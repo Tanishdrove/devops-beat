@@ -200,11 +200,21 @@ export function SecretSharer() {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-zinc-100">
-                One-Time Burn Link Ready
+                {maxViews === 0 ? "Encrypted Share Link Ready" : "One-Time Burn Link Ready"}
               </h2>
               <p className="text-xs text-zinc-400 mt-0.5">
-                Anyone with this link can view and decrypt the secret{" "}
-                <strong className="text-zinc-200">once</strong> before it is permanently destroyed.
+                {maxViews === 0 ? (
+                  <>
+                    Anyone with this link can decrypt the secret until the{" "}
+                    <strong className="text-zinc-200">mandatory expiry</strong> runs out.
+                  </>
+                ) : (
+                  <>
+                    Anyone with this link can view and decrypt the secret{" "}
+                    <strong className="text-zinc-200">{maxViews} time{maxViews > 1 ? "s" : ""}</strong>{" "}
+                    before it is permanently destroyed.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -352,6 +362,7 @@ export function SecretSharer() {
                   <option value={1}>1 view (burn immediately)</option>
                   <option value={3}>3 views (small squad)</option>
                   <option value={5}>5 views (on-call team)</option>
+                  <option value={0}>No burn (until expiry)</option>
                 </select>
               </div>
 
@@ -432,7 +443,11 @@ export function SecretSharer() {
               </button>
               <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
                 <Flame className="w-3 h-3 text-amber-400" />
-                <span>Burned atomically on first reveal</span>
+                <span>
+                  {maxViews === 0
+                    ? "Auto-expires at TTL (no view burn)"
+                    : `Burned atomically after ${maxViews} view${maxViews > 1 ? "s" : ""}`}
+                </span>
               </div>
             </div>
           </div>

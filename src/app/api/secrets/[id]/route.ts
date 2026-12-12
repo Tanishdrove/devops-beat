@@ -33,5 +33,6 @@ export async function POST(
   return NextResponse.json({
     payload: record.payload,
     remainingViews: record.remainingViews,
+    unlimited: record.remainingViews === 0,
   });
 }

@@ -76,7 +76,13 @@ export async function saveSecret(
 
 export async function peekSecretMetadata(
   id: string
-): Promise<{ exists: boolean; hasPassphrase?: boolean; expiresAt?: number; format?: string }> {
+): Promise<{
+  exists: boolean;
+  hasPassphrase?: boolean;
+  expiresAt?: number;
+  format?: string;
+  unlimited?: boolean;
+}> {
   const upstash = getUpstashConfig();
   if (upstash) {
     const res = await fetch(`${upstash.url}/get/secret:${id}`, {
@@ -92,6 +98,7 @@ export async function peekSecretMetadata(
       hasPassphrase: parsed.payload.hasPassphrase,
       expiresAt: parsed.expiresAt,
       format: parsed.payload.format,
+      unlimited: parsed.remainingViews === 0,
     };
   }
 
@@ -105,6 +112,7 @@ export async function peekSecretMetadata(
     hasPassphrase: entry.record.payload.hasPassphrase,
     expiresAt: entry.record.expiresAt,
     format: entry.record.payload.format,
+    unlimited: entry.record.remainingViews === 0,
   };
 }
 
@@ -126,8 +134,13 @@ export async function burnAndGetSecret(
     const data = (await res.json()) as { result: string | null };
     if (!data.result) return null;
     const record = JSON.parse(data.result) as StoredSecretRecord;
-    const nextViews = (record.remainingViews ?? 1) - 1;
     const ttlLeft = Math.max(1, Math.floor((record.expiresAt - Date.now()) / 1000));
+    // 0 means unlimited views until mandatory TTL expires
+    if (record.remainingViews === 0) {
+      if (ttlLeft > 0) await saveSecret(id, record, ttlLeft);
+      return record;
+    }
+    const nextViews = (record.remainingViews ?? 1) - 1;
     if (nextViews > 0 && ttlLeft > 0) {
       const updated = { ...record, remainingViews: nextViews };
       await saveSecret(id, updated, ttlLeft);
@@ -140,6 +153,9 @@ export async function burnAndGetSecret(
   if (!entry || entry.record.expiresAt <= Date.now()) {
     memoryStore.delete(id);
     return null;
+  }
+  if (entry.record.remainingViews === 0) {
+    return entry.record;
   }
   const nextViews = (entry.record.remainingViews ?? 1) - 1;
   if (nextViews > 0) {

@@ -4,7 +4,7 @@ import { saveSecret } from "@/lib/store/secretStore";
 import type { EncryptedPayload } from "@/lib/crypto/secret";
 
 const ALLOWED_TTLS = new Set([900, 3600, 86400, 604800]); // 15m, 1h, 24h, 7d
-const ALLOWED_VIEWS = new Set([1, 3, 5]);
+const ALLOWED_VIEWS = new Set([0, 1, 3, 5]); // 0 = unlimited until expiry
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX = 20;
 
