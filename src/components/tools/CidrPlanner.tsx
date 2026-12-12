@@ -10,7 +10,7 @@ import {
   type Node,
   type Edge,
 } from "@xyflow/react";
-import { Network, AlertCircle, Globe, Shield, Code2, List, Plus, Trash2, Wand2, ImageDown, RotateCcw } from "lucide-react";
+import { Network, AlertCircle, Globe, Shield, Code2, List, Plus, Trash2, Wand2, ImageDown, RotateCcw, ShieldCheck } from "lucide-react";
 import { exportElementAsPng } from "@/lib/exportImage";
 import {
   planVpcSubnets,
@@ -29,6 +29,9 @@ function buildNetworkGraph(
   subnets: PlannedSubnet[],
   enableIgw: boolean,
   enableNat: boolean,
+  enableVpn: boolean,
+  onPremCidr: string,
+  vpnValid: boolean,
   disabledSet: Set<string>,
   selectedSubnetName: string | null
 ): { nodes: Node[]; edges: Edge[] } {
@@ -152,6 +155,74 @@ function buildNetworkGraph(
     });
   }
 
+  if (enableVpn) {
+    nodes.push({
+      id: "onprem",
+      position: { x: 430, y: 10 },
+      sourcePosition: Position.Bottom,
+      data: {
+        label: (
+          <div className="text-center">
+            <div className="text-[11px] font-semibold text-zinc-100">
+              On-Premises / Office
+            </div>
+            <div className="text-[10px] font-mono text-zinc-400 mt-0.5">
+              {onPremCidr}
+            </div>
+          </div>
+        ),
+      },
+      style: {
+        width: 185,
+        borderRadius: 10,
+        padding: "8px 10px",
+        background: "var(--color-zinc-900)",
+        border: vpnValid
+          ? "1px solid #a855f7"
+          : "1px solid var(--color-rose-400)",
+      },
+    });
+
+    nodes.push({
+      id: "vpn",
+      position: { x: 430, y: 110 },
+      sourcePosition: Position.Bottom,
+      targetPosition: Position.Top,
+      data: {
+        label: (
+          <div className="text-center">
+            <div className="text-[11px] font-semibold text-zinc-100">
+              Site-to-Site VPN GW
+            </div>
+            <div className="text-[10px] text-purple-400 mt-0.5">
+              {vpnValid ? "IPSec Tunnel (click to toggle)" : "CIDR Overlap Error"}
+            </div>
+          </div>
+        ),
+      },
+      style: {
+        width: 185,
+        borderRadius: 10,
+        padding: "8px 10px",
+        background: "var(--color-zinc-900)",
+        border: vpnValid ? "1px solid #a855f7" : "1px solid var(--color-rose-400)",
+        cursor: "pointer",
+      },
+    });
+
+    edges.push({
+      id: "onprem->vpn",
+      source: "onprem",
+      target: "vpn",
+      animated: vpnValid,
+      style: {
+        stroke: vpnValid ? "#a855f7" : "#f43f5e",
+        strokeDasharray: "5 4",
+        strokeWidth: 1.8,
+      },
+    });
+  }
+
   // Group subnets by tier into 3 columns: Public (x=10), Private (x=220), Database (x=430)
   const tiers: PlannedSubnet["tier"][] = ["Public", "Private", "Database"];
   const colX: Record<PlannedSubnet["tier"], number> = {
@@ -231,6 +302,18 @@ function buildNetworkGraph(
             style: { stroke: "#38bdf8", strokeWidth: 1.5 },
           });
         }
+        if (tier === "Private" && enableVpn && vpnValid) {
+          edges.push({
+            id: `vpn->${s.name}`,
+            source: "vpn",
+            target: `subnet:${s.name}`,
+            style: {
+              stroke: "#a855f7",
+              strokeDasharray: "4 4",
+              strokeWidth: 1.4,
+            },
+          });
+        }
       }
     });
   }
@@ -263,6 +346,8 @@ export function CidrPlanner() {
   const [offset, setOffset] = useState(4);
   const [enableIgw, setEnableIgw] = useState(true);
   const [enableNat, setEnableNat] = useState(true);
+  const [enableVpn, setEnableVpn] = useState(false);
+  const [onPremCidr, setOnPremCidr] = useState("192.168.100.0/24");
   const [disabledSubnets, setDisabledSubnets] = useState<string[]>([]);
   const [customSubnets, setCustomSubnets] = useState<CustomSubnetInput[]>([]);
   const [customName, setCustomName] = useState("eks-pods");
@@ -280,10 +365,23 @@ export function CidrPlanner() {
       planVpcSubnets(vpcCidr, azCount, offset, cloud, {
         enableIgw,
         enableNat,
+        enableVpn,
+        onPremCidr,
         disabledSubnets,
         customSubnets,
       }),
-    [vpcCidr, azCount, offset, cloud, enableIgw, enableNat, disabledSubnets, customSubnets]
+    [
+      vpcCidr,
+      azCount,
+      offset,
+      cloud,
+      enableIgw,
+      enableNat,
+      enableVpn,
+      onPremCidr,
+      disabledSubnets,
+      customSubnets,
+    ]
   );
 
   const handleAutoPickCidr = () => {
@@ -400,6 +498,9 @@ export function CidrPlanner() {
         plan.subnets,
         enableIgw,
         enableNat,
+        enableVpn,
+        onPremCidr,
+        Boolean(plan.vpnStatus?.valid),
         disabledSet,
         selectedSubnetName
       ),
@@ -407,9 +508,12 @@ export function CidrPlanner() {
       cloud,
       plan.info,
       plan.subnets,
+      plan.vpnStatus,
       vpcCidr,
       enableIgw,
       enableNat,
+      enableVpn,
+      onPremCidr,
       disabledSet,
       selectedSubnetName,
     ]
@@ -433,6 +537,10 @@ export function CidrPlanner() {
     }
     if (node.id === "nat") {
       setEnableNat((v) => !v);
+      return;
+    }
+    if (node.id === "vpn") {
+      setEnableVpn((v) => !v);
       return;
     }
     if (node.id.startsWith("subnet:")) {
@@ -540,12 +648,52 @@ export function CidrPlanner() {
             <option value={6}>+6 bits (64 subnets)</option>
           </select>
 
+          <button
+            type="button"
+            onClick={() => setEnableVpn((v) => !v)}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 py-2 text-xs rounded-lg border transition-colors cursor-pointer",
+              enableVpn
+                ? "border-purple-500/40 bg-purple-500/15 text-purple-300"
+                : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+            )}
+            title="Toggle Site-to-Site VPN & On-Premises CIDR overlap check"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            Site-to-Site VPN
+          </button>
+
           {plan.info.valid && (
             <div className="text-xs text-zinc-400 font-mono">
               Total: {plan.info.totalIps.toLocaleString()} IPs
             </div>
           )}
         </div>
+
+        {enableVpn && (
+          <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-zinc-800/70">
+            <span className="text-[11px] font-medium text-purple-300">
+              On-Premises CIDR:
+            </span>
+            <input
+              type="text"
+              value={onPremCidr}
+              onChange={(e) => setOnPremCidr(e.target.value)}
+              aria-label="On-Premises CIDR"
+              placeholder="192.168.100.0/24"
+              className="px-2.5 py-1.5 text-xs font-mono rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none w-44"
+            />
+            {plan.vpnStatus?.valid ? (
+              <span className="text-[11px] text-emerald-300">
+                ✓ No overlap with VPC — ready for IPSec/VPN routing
+              </span>
+            ) : (
+              <span className="text-[11px] text-rose-400">
+                {plan.vpnStatus?.error}
+              </span>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
           <span>{plan.cloudNote}</span>
           <div className="flex items-center gap-3">

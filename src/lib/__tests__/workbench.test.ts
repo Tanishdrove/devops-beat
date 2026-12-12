@@ -11,6 +11,7 @@ import {
 } from "@/lib/cicd/converter";
 import { analyzeCron } from "@/lib/tools/cron";
 import {
+  checkVpnOverlap,
   planVpcSubnets,
   suggestNextFreeCidr,
   validateCustomSubnet,
@@ -196,5 +197,14 @@ describe("VPC CIDR Planner", () => {
       "aws"
     );
     expect(valid.subnet?.cidr).toBe("10.0.144.0/20");
+  });
+
+  it("detects Site-to-Site VPN on-premises CIDR overlaps", () => {
+    const bad = checkVpnOverlap("10.0.0.0/16", "10.0.50.0/24");
+    expect(bad.valid).toBe(false);
+    expect(bad.error).toContain("Overlap");
+
+    const ok = checkVpnOverlap("10.0.0.0/16", "192.168.100.0/24");
+    expect(ok.valid).toBe(true);
   });
 });

@@ -198,6 +198,25 @@ export function suggestNextFreeCidr(
   return "";
 }
 
+export function checkVpnOverlap(
+  vpcCidr: string,
+  onPremCidr: string
+): { valid: boolean; normalized?: string; error?: string } {
+  const vpc = parseCidr(vpcCidr);
+  if (!vpc.valid) return { valid: false, error: "Invalid VPC CIDR" };
+  const onPrem = parseCidr(onPremCidr);
+  if (!onPrem.valid) {
+    return { valid: false, error: onPrem.error || "Invalid On-Premises CIDR" };
+  }
+  if (cidrRangesOverlap(vpc, onPrem)) {
+    return {
+      valid: false,
+      error: `Overlap: ${onPrem.cidr} conflicts with VPC ${vpc.cidr}`,
+    };
+  }
+  return { valid: true, normalized: onPrem.cidr };
+}
+
 export function planVpcSubnets(
   vpcCidr: string,
   azCount: 2 | 3 = 3,
@@ -206,6 +225,8 @@ export function planVpcSubnets(
   options: {
     enableIgw?: boolean;
     enableNat?: boolean;
+    enableVpn?: boolean;
+    onPremCidr?: string;
     disabledSubnets?: string[];
     customSubnets?: CustomSubnetInput[];
   } = {}
@@ -215,10 +236,13 @@ export function planVpcSubnets(
   terraformLocals: string;
   reservedPerSubnet: number;
   cloudNote: string;
+  vpnStatus?: { valid: boolean; normalized?: string; error?: string };
   error?: string;
 } {
   const enableIgw = options.enableIgw ?? true;
   const enableNat = options.enableNat ?? true;
+  const enableVpn = options.enableVpn ?? false;
+  const onPremCidr = options.onPremCidr ?? "192.168.100.0/24";
   const disabledSet = new Set(options.disabledSubnets ?? []);
   const customInputs = options.customSubnets ?? [];
   const reservedPerSubnet = cloud === "gcp" ? 4 : 5;
@@ -306,12 +330,25 @@ export function planVpcSubnets(
       .map((s) => `    "${s.cidr}", # ${s.name}`)
       .join("\n");
 
+  const vpnStatus = enableVpn ? checkVpnOverlap(info.cidr, onPremCidr) : undefined;
+  const vpnResourceComment =
+    cloud === "aws"
+      ? "# Pair with aws_vpn_gateway + aws_customer_gateway"
+      : cloud === "azure"
+      ? "# Pair with azurerm_virtual_network_gateway (GatewaySubnet)"
+      : "# Pair with google_compute_ha_vpn_gateway + Cloud Router";
+
   const blockName = cloud === "azure" ? "vnet_cidr" : "vpc_cidr";
   const terraformLocals = `locals {
   cloud              = "${cloud}"
   ${blockName}           = "${info.cidr}"
   enable_igw         = ${enableIgw}
   enable_nat_gateway = ${enableNat}
+  enable_s2s_vpn     = ${enableVpn}${
+    enableVpn && vpnStatus?.valid
+      ? `\n  on_prem_cidr       = "${vpnStatus.normalized}" ${vpnResourceComment}`
+      : ""
+  }
 
   public_subnets = [
 ${byTier("Public")}
@@ -326,5 +363,5 @@ ${byTier("Database")}
   ]
 }`;
 
-  return { info, subnets, terraformLocals, reservedPerSubnet, cloudNote };
+  return { info, subnets, terraformLocals, reservedPerSubnet, cloudNote, vpnStatus };
 }
