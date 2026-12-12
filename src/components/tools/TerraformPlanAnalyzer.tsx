@@ -3,7 +3,9 @@
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   GitCompare,
   Info,
   ShieldAlert,
@@ -60,8 +62,23 @@ Plan: 1 to add, 1 to change, 0 to destroy.`,
 export function TerraformPlanAnalyzer() {
   const [planText, setPlanText] = useState(SAMPLES["Drift + Replace (Critical)"]);
   const [filter, setFilter] = useState<"all" | TfAction>("all");
+  const [copiedSummary, setCopiedSummary] = useState(false);
 
   const summary = useMemo(() => analyzeTerraformPlan(planText), [planText]);
+
+  const handleCopyPrSummary = async () => {
+    const lines = [
+      `### Terraform Plan Summary (${summary.riskLevel.toUpperCase()})`,
+      `- **Create:** ${summary.create} | **Update:** ${summary.update} | **Drift:** ${summary.drift} | **Replace:** ${summary.replace} | **Destroy:** ${summary.destroy}`,
+      "",
+      ...summary.resources.map(
+        (r) => `- \`${r.action.toUpperCase()}\` \`${r.address}\`${r.forcesReplacement ? " *(forces replacement)*" : ""}`
+      ),
+    ];
+    await navigator.clipboard.writeText(lines.join("\n"));
+    setCopiedSummary(true);
+    setTimeout(() => setCopiedSummary(false), 1800);
+  };
 
   const filtered = useMemo(() => {
     if (filter === "all") return summary.resources;
@@ -125,6 +142,26 @@ export function TerraformPlanAnalyzer() {
                     : "Safe Plan (No Destructive Changes)"}
                 </span>
               </div>
+              {summary.resources.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleCopyPrSummary}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-300 cursor-pointer"
+                  title="Copy Markdown summary for PR or Slack"
+                >
+                  {copiedSummary ? (
+                    <>
+                      <Check className="w-3 h-3 text-emerald-400" />
+                      <span className="text-emerald-400">Copied PR Summary</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3 h-3" />
+                      <span>Copy PR Summary</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono">

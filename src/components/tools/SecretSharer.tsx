@@ -298,7 +298,7 @@ export function SecretSharer() {
         </div>
       ) : (
         <form onSubmit={handleCreate} className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2">
+          <div className="lg:col-span-2 space-y-1.5">
             <CodeEditor
               label={`Secret Payload (${activePreset.label})`}
               value={plaintext}
@@ -306,6 +306,10 @@ export function SecretSharer() {
               placeholder={activePreset.placeholder}
               minHeight="h-[380px]"
             />
+            <div className="flex justify-between text-[11px] font-mono text-zinc-500 px-1">
+              <span>{plaintext ? `${plaintext.split(/\r?\n/).length} line(s)` : "Empty"}</span>
+              <span>{(new Blob([plaintext]).size / 1024).toFixed(1)} KB / 100 KB max</span>
+            </div>
           </div>
 
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 flex flex-col justify-between gap-4">

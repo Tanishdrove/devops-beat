@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
-import { Copy, Check, Trash2, Download, Upload } from "lucide-react";
+import { Copy, Check, Trash2, Download, Upload, WrapText } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface CodeEditorProps {
@@ -27,6 +27,7 @@ export function CodeEditor({
 }: CodeEditorProps) {
   const [copied, setCopied] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [wrap, setWrap] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -155,6 +156,20 @@ export function CodeEditor({
           )}
           <button
             type="button"
+            onClick={() => setWrap((w) => !w)}
+            className={cn(
+              "inline-flex items-center gap-1 px-2 py-1 text-xs rounded-md transition-colors cursor-pointer",
+              wrap
+                ? "bg-zinc-800 text-emerald-300"
+                : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800"
+            )}
+            title="Toggle line wrapping"
+          >
+            <WrapText className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Wrap</span>
+          </button>
+          <button
+            type="button"
             onClick={handleCopy}
             disabled={!value}
             className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 disabled:opacity-40 rounded-md transition-colors cursor-pointer"
@@ -196,7 +211,10 @@ export function CodeEditor({
           spellCheck={false}
           placeholder={placeholder}
           aria-label={label || "Code editor"}
-          className="flex-1 w-full h-full resize-none bg-transparent py-3 px-3.5 font-mono text-xs leading-6 text-zinc-100 placeholder:text-zinc-600 focus:outline-none overflow-auto whitespace-pre"
+          className={cn(
+            "flex-1 w-full h-full resize-none bg-transparent py-3 px-3.5 font-mono text-xs leading-6 text-zinc-100 placeholder:text-zinc-600 focus:outline-none overflow-auto",
+            wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"
+          )}
         />
       </div>
     </div>
