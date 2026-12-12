@@ -40,6 +40,19 @@ CMD ["npm", "start"]`;
     expect(fixed).toContain("COPY . .");
     expect(fixed).toContain("USER app");
   });
+
+  it("catches Dockerfile instruction typos, lowercase keywords, and multiple CMDs", () => {
+    const broken = `from node:20-alpine
+WORKDR /app
+COPI . .
+CMD ["npm", "start"]
+CMD ["node", "index.js"]`;
+    const res = analyzeDockerfile(broken);
+    expect(res.findings.some((f) => f.title.includes('did you mean "WORKDIR"'))).toBe(true);
+    expect(res.findings.some((f) => f.title.includes('did you mean "COPY"'))).toBe(true);
+    expect(res.findings.some((f) => f.title.includes("should be UPPERCASE"))).toBe(true);
+    expect(res.findings.some((f) => f.title.includes("Multiple CMD"))).toBe(true);
+  });
 });
 
 describe("Kubernetes / Helm Linter", () => {

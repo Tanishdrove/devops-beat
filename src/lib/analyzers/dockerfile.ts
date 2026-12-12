@@ -4,11 +4,51 @@ export interface LintFinding {
   id: string;
   line: number;
   severity: Severity;
-  category: "Security" | "Caching" | "Image Bloat" | "Best Practice";
+  category: "Security" | "Caching" | "Image Bloat" | "Best Practice" | "Syntax & Typos";
   title: string;
   description: string;
   suggestion: string;
 }
+
+const VALID_INSTRUCTIONS = new Set([
+  "FROM",
+  "RUN",
+  "CMD",
+  "LABEL",
+  "MAINTAINER",
+  "EXPOSE",
+  "ENV",
+  "ADD",
+  "COPY",
+  "ENTRYPOINT",
+  "VOLUME",
+  "USER",
+  "WORKDIR",
+  "ARG",
+  "ONBUILD",
+  "STOPSIGNAL",
+  "HEALTHCHECK",
+  "SHELL",
+]);
+
+const TYPO_MAP: Record<string, string> = {
+  FRM: "FROM",
+  FORM: "FROM",
+  RUNN: "RUN",
+  COPI: "COPY",
+  CPY: "COPY",
+  EXPSOE: "EXPOSE",
+  EXPSO: "EXPOSE",
+  WORKDR: "WORKDIR",
+  WORKDIRR: "WORKDIR",
+  ENTRIPONT: "ENTRYPOINT",
+  ENTRYPONT: "ENTRYPOINT",
+  HEALTCHECK: "HEALTHCHECK",
+  HELTHCHECK: "HEALTHCHECK",
+  MAINTANER: "MAINTAINER",
+  VOLUM: "VOLUME",
+  USR: "USER",
+};
 
 export interface DockerfileAnalysisResult {
   score: number;
@@ -25,6 +65,7 @@ export interface DockerfileAnalysisResult {
 interface ParsedInstruction {
   line: number;
   instruction: string;
+  rawInstruction: string;
   args: string;
   raw: string;
 }
@@ -53,6 +94,7 @@ function parseDockerfile(input: string): ParsedInstruction[] {
       instructions.push({
         line: startLine,
         instruction: match[1].toUpperCase(),
+        rawInstruction: match[1],
         args: match[2].trim(),
         raw: buffer,
       });
@@ -89,6 +131,95 @@ export function analyzeDockerfile(input: string): DockerfileAnalysisResult {
   const hasHealthcheck = instructions.some(
     (i) => i.instruction === "HEALTHCHECK"
   );
+
+  // 0. Syntax, typos, casing, and structural checks
+  if (stages === 0) {
+    findings.push({
+      id: "missing-from",
+      line: 1,
+      severity: "critical",
+      category: "Syntax & Typos",
+      title: "Dockerfile is missing a FROM instruction",
+      description: "Every Dockerfile must begin with a `FROM` base image (excluding `ARG` before `FROM`).",
+      suggestion: "Add `FROM node:20-alpine` (or your base image) at the top.",
+    });
+  }
+
+  let seenFrom = false;
+  let cmdCountInStage = 0;
+  for (const inst of instructions) {
+    if (inst.instruction === "FROM") {
+      seenFrom = true;
+      cmdCountInStage = 0;
+    } else if (!seenFrom && inst.instruction !== "ARG" && VALID_INSTRUCTIONS.has(inst.instruction)) {
+      findings.push({
+        id: "before-from",
+        line: inst.line,
+        severity: "critical",
+        category: "Syntax & Typos",
+        title: `${inst.instruction} appears before FROM`,
+        description: "Only `ARG` is allowed before the first `FROM` instruction.",
+        suggestion: `Move \`${inst.instruction}\` after \`FROM\`.`,
+      });
+    }
+
+    if (!VALID_INSTRUCTIONS.has(inst.instruction)) {
+      const guess = TYPO_MAP[inst.instruction];
+      findings.push({
+        id: `unknown-inst-${inst.line}`,
+        line: inst.line,
+        severity: "critical",
+        category: "Syntax & Typos",
+        title: guess
+          ? `Unknown instruction "${inst.rawInstruction}" — did you mean "${guess}"?`
+          : `Unknown Dockerfile instruction: "${inst.rawInstruction}"`,
+        description: `Docker will fail to build because \`${inst.rawInstruction}\` is not a valid Dockerfile instruction.`,
+        suggestion: guess
+          ? `Replace \`${inst.rawInstruction}\` with \`${guess}\`.`
+          : "Check spelling against standard Dockerfile instructions (FROM, RUN, COPY, WORKDIR, CMD).",
+      });
+      continue;
+    }
+
+    if (inst.rawInstruction !== inst.instruction) {
+      findings.push({
+        id: `lowercase-inst-${inst.line}`,
+        line: inst.line,
+        severity: "info",
+        category: "Syntax & Typos",
+        title: `Instruction "${inst.rawInstruction}" should be UPPERCASE`,
+        description: "Docker convention uses uppercase instructions to distinguish them from arguments.",
+        suggestion: `Change \`${inst.rawInstruction}\` to \`${inst.instruction}\`.`,
+      });
+    }
+
+    if (inst.instruction === "WORKDIR" && !inst.args.startsWith("/") && !inst.args.startsWith("$")) {
+      findings.push({
+        id: `relative-workdir-${inst.line}`,
+        line: inst.line,
+        severity: "warning",
+        category: "Best Practice",
+        title: `Relative WORKDIR path "${inst.args}"`,
+        description: "Relative `WORKDIR` paths depend on previous `WORKDIR` instructions and can be confusing.",
+        suggestion: `Use an absolute path like \`WORKDIR /${inst.args}\`.`,
+      });
+    }
+
+    if (inst.instruction === "CMD") {
+      cmdCountInStage++;
+      if (cmdCountInStage > 1) {
+        findings.push({
+          id: `multiple-cmd-${inst.line}`,
+          line: inst.line,
+          severity: "warning",
+          category: "Syntax & Typos",
+          title: "Multiple CMD instructions in the same stage",
+          description: "Only the last `CMD` instruction in a stage takes effect; earlier ones are silently ignored.",
+          suggestion: "Combine commands or remove the earlier `CMD`.",
+        });
+      }
+    }
+  }
 
   // 1. Check FROM tags (:latest or untagged)
   for (const from of fromInstructions) {
