@@ -89,13 +89,21 @@ function parseDockerfile(input: string): ParsedInstruction[] {
       continue;
     }
     buffer += trimmed;
-    const match = buffer.match(/^([A-Za-z]+)\s+(.*)$/);
+    const match = buffer.match(/^([A-Za-z]+)(?:\s+(.*))?$/);
     if (match) {
       instructions.push({
         line: startLine,
         instruction: match[1].toUpperCase(),
         rawInstruction: match[1],
-        args: match[2].trim(),
+        args: (match[2] ?? "").trim(),
+        raw: buffer,
+      });
+    } else {
+      instructions.push({
+        line: startLine,
+        instruction: "__INVALID__",
+        rawInstruction: buffer.split(/\s+/)[0] || buffer,
+        args: "",
         raw: buffer,
       });
     }
@@ -176,7 +184,20 @@ export function analyzeDockerfile(input: string): DockerfileAnalysisResult {
         description: `Docker will fail to build because \`${inst.rawInstruction}\` is not a valid Dockerfile instruction.`,
         suggestion: guess
           ? `Replace \`${inst.rawInstruction}\` with \`${guess}\`.`
-          : "Check spelling against standard Dockerfile instructions (FROM, RUN, COPY, WORKDIR, CMD).",
+          : "Remove this line or use a valid Dockerfile instruction (FROM, RUN, COPY, WORKDIR, CMD).",
+      });
+      continue;
+    }
+
+    if (!inst.args) {
+      findings.push({
+        id: `missing-args-${inst.line}`,
+        line: inst.line,
+        severity: "critical",
+        category: "Syntax & Typos",
+        title: `${inst.instruction} is missing arguments`,
+        description: `\`${inst.instruction}\` requires an argument on the same line.`,
+        suggestion: `Provide arguments for \`${inst.instruction}\`.`,
       });
       continue;
     }

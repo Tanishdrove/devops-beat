@@ -55,13 +55,16 @@ CMD ["node", "index.js"]`;
   });
 
   it("catches unclosed brackets and invalid JSON exec-form in CMD/ENTRYPOINT", () => {
-    const broken = `FROM node:20-alpine\nEXPOSE 99999\nCMD ["npm", "start"`;
+    const broken = `FROM node:20-alpine\nEXPOSE 99999\nCMD ["npm", "start"\nsdfsd\nsfds`;
     const res = analyzeDockerfile(broken);
     expect(
       res.findings.some((f) => f.title.includes("Invalid JSON exec-form syntax"))
     ).toBe(true);
     expect(
       res.findings.some((f) => f.title.includes("Invalid EXPOSE port"))
+    ).toBe(true);
+    expect(
+      res.findings.some((f) => f.title.includes('Unknown Dockerfile instruction: "sdfsd"'))
     ).toBe(true);
   });
 });
