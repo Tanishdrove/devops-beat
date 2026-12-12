@@ -11,15 +11,19 @@ import {
   Position,
 } from "@xyflow/react";
 import dagre from "dagre";
-import { ArrowRightLeft, Clock, Flame, GitBranch, Code2, Plus } from "lucide-react";
+import { ArrowRightLeft, Clock, Flame, GitBranch, Code2, Plus, Search, ChevronDown, ChevronUp } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
 import {
-  AZURE_MARKETPLACE_TASKS,
   parsePipeline,
   serializePipeline,
   type CicdFormat,
   type PipelineIR,
 } from "@/lib/cicd/converter";
+import {
+  AZURE_MARKETPLACE_TASKS,
+  AZURE_TASK_CATEGORIES,
+  type AzureTaskCategory,
+} from "@/lib/cicd/azureTasks";
 import { cn } from "@/lib/utils";
 
 const SAMPLES: Record<CicdFormat, string> = {
@@ -268,6 +272,32 @@ export function CicdStudio() {
   const [code, setCode] = useState(SAMPLES.github);
   const [rightTab, setRightTab] = useState<"dag" | "converted">("dag");
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
+  const [showTaskPicker, setShowTaskPicker] = useState(true);
+  const [taskSearch, setTaskSearch] = useState("");
+  const [taskCategory, setTaskCategory] = useState<AzureTaskCategory>("All");
+  const [customTaskName, setCustomTaskName] = useState("");
+
+  const filteredAzureTasks = useMemo(() => {
+    const q = taskSearch.trim().toLowerCase();
+    return AZURE_MARKETPLACE_TASKS.filter((t) => {
+      if (taskCategory !== "All" && t.category !== taskCategory) return false;
+      if (!q) return true;
+      return (
+        t.label.toLowerCase().includes(q) ||
+        t.description.toLowerCase().includes(q) ||
+        t.category.toLowerCase().includes(q)
+      );
+    });
+  }, [taskSearch, taskCategory]);
+
+  const handleInsertCustomTask = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = customTaskName.trim();
+    if (!cleaned) return;
+    const snippet = `          - task: ${cleaned}\n            displayName: Run ${cleaned}`;
+    setCode((prev) => `${prev.trimEnd()}\n${snippet}`);
+    setCustomTaskName("");
+  };
 
   const ir = useMemo(() => parsePipeline(code, sourceFormat), [code, sourceFormat]);
   const convertedCode = useMemo(
@@ -342,24 +372,106 @@ export function CicdStudio() {
       </div>
 
       {sourceFormat === "azure" && (
-        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2">
-          <span className="text-[11px] font-medium text-zinc-400 mr-1">
-            Insert Azure Marketplace Task:
-          </span>
-          {AZURE_MARKETPLACE_TASKS.map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() =>
-                setCode((prev) => `${prev.trimEnd()}\n${t.yamlSnippet}`)
-              }
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] font-mono text-sky-300 transition-colors cursor-pointer"
-              title={`Append ${t.label} (${t.category})`}
-            >
-              <Plus className="w-3 h-3" />
-              {t.label}
-            </button>
-          ))}
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
+          <div className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-zinc-200">
+                Azure Marketplace Task Library ({AZURE_MARKETPLACE_TASKS.length} presets)
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowTaskPicker((v) => !v)}
+                className="inline-flex items-center gap-1 text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+              >
+                {showTaskPicker ? (
+                  <>
+                    <ChevronUp className="w-3.5 h-3.5" />
+                    Hide
+                  </>
+                ) : (
+                  <>
+                    <ChevronDown className="w-3.5 h-3.5" />
+                    Browse
+                  </>
+                )}
+              </button>
+            </div>
+
+            <form onSubmit={handleInsertCustomTask} className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={customTaskName}
+                onChange={(e) => setCustomTaskName(e.target.value)}
+                placeholder="Custom: e.g. MyTask@1"
+                className="px-2.5 py-1 text-[11px] font-mono rounded-md border border-zinc-800 bg-zinc-950 text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-sky-500/50 w-44"
+              />
+              <button
+                type="submit"
+                disabled={!customTaskName.trim()}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-sky-500/15 border border-sky-500/30 hover:bg-sky-500/25 disabled:opacity-40 text-[11px] font-medium text-sky-300 cursor-pointer"
+              >
+                <Plus className="w-3 h-3" />
+                Add
+              </button>
+            </form>
+          </div>
+
+          {showTaskPicker && (
+            <div className="p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="relative flex-1 min-w-[180px] max-w-xs">
+                  <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-2" />
+                  <input
+                    type="text"
+                    value={taskSearch}
+                    onChange={(e) => setTaskSearch(e.target.value)}
+                    placeholder="Search tasks (Docker, Trivy, Cache, K8s...)"
+                    className="w-full pl-8 pr-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-sky-500/50"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {AZURE_TASK_CATEGORIES.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setTaskCategory(cat)}
+                      className={cn(
+                        "px-2 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer",
+                        taskCategory === cat
+                          ? "bg-zinc-700 text-white"
+                          : "text-zinc-400 hover:bg-zinc-800"
+                      )}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
+                {filteredAzureTasks.length === 0 ? (
+                  <span className="text-xs text-zinc-500 py-1">
+                    No matching preset — use the custom <code className="text-sky-300">Task@Version</code> box above!
+                  </span>
+                ) : (
+                  filteredAzureTasks.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() =>
+                        setCode((prev) => `${prev.trimEnd()}\n${t.yamlSnippet}`)
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] font-mono text-sky-300 transition-colors cursor-pointer"
+                      title={`${t.category}: ${t.description}`}
+                    >
+                      <Plus className="w-3 h-3 shrink-0" />
+                      {t.label}
+                    </button>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
