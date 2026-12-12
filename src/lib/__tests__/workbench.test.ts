@@ -7,6 +7,7 @@ import { analyzeIamOrRbac } from "@/lib/analyzers/iamRbac";
 import { calculateSloBudget } from "@/lib/tools/slo";
 import { generateNginxConfig, generateSystemdUnit } from "@/lib/tools/configGen";
 import { runDevopsRegex } from "@/lib/tools/regexLog";
+import { exportInfraToMermaid, INFRA_TEMPLATES } from "@/lib/tools/infraDiagram";
 import { analyzeDockerfile, autoFixDockerfile } from "@/lib/analyzers/dockerfile";
 import {
   autoFixKubernetesManifest,
@@ -378,5 +379,13 @@ describe("IAM/RBAC, SLO, ConfigGen & Regex Tools", () => {
     );
     expect(res.valid).toBe(true);
     expect(res.matches[0]?.groups?.ip).toBe("10.0.0.5");
+  });
+
+  it("exports Cloud Infra template to Mermaid flowchart", () => {
+    const tpl = INFRA_TEMPLATES["AWS 3-Tier Web"];
+    const mmd = exportInfraToMermaid(tpl.nodes, tpl.edges);
+    expect(mmd).toContain("flowchart LR");
+    expect(mmd).toContain("Amazon EKS");
+    expect(mmd).toContain("n1 -->|HTTPS| n2");
   });
 });

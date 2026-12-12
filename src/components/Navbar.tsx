@@ -18,6 +18,7 @@ import {
   ServerCog,
   Regex,
   ChevronDown,
+  Workflow,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -36,7 +37,8 @@ export type ToolId =
   | "iamrbac"
   | "slo"
   | "configgen"
-  | "regexlog";
+  | "regexlog"
+  | "infradiagram";
 
 interface NavbarProps {
   activeTool: ToolId;
@@ -69,6 +71,7 @@ const MORE_TOOLS: {
   { id: "slo", label: "SLO & Error Budget", icon: Gauge },
   { id: "configgen", label: "Nginx & systemd", icon: ServerCog },
   { id: "regexlog", label: "Log & Regex Tester", icon: Regex },
+  { id: "infradiagram", label: "Cloud Infra Canvas", icon: Workflow },
 ];
 
 export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
@@ -157,7 +160,7 @@ export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
                   : "bg-zinc-900 text-zinc-300 border-zinc-800 hover:bg-zinc-800"
               )}
             >
-              <span>More (6)</span>
+              <span>More (7)</span>
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
 

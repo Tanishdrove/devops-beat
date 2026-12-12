@@ -14,6 +14,7 @@ import {
   Gauge,
   ServerCog,
   Regex,
+  Workflow,
   Lock,
   Network,
   ShieldCheck,
@@ -217,6 +218,20 @@ const FEATURES: {
     icon: Regex,
     accent: "text-purple-400",
   },
+  {
+    id: "infradiagram",
+    title: "Cloud Infra Diagram Builder",
+    badge: "AWS / Azure / GCP",
+    description:
+      "Drag-and-drop architecture canvas with AWS, Azure, GCP, and K8s nodes, starter templates, and PNG/Mermaid export.",
+    highlights: [
+      "27 multi-cloud & K8s service icons",
+      "AWS, Azure & GCP starter templates",
+      "Export PNG & GitHub Mermaid flowchart",
+    ],
+    icon: Workflow,
+    accent: "text-emerald-400",
+  },
 ];
 
 export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
@@ -240,7 +255,7 @@ export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
             DevOps Beat — Privacy-First DevOps Workbench
           </h1>
           <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-            Thirteen everyday DevOps utilities in one fast, distraction-free sketch board.
+            Fourteen everyday DevOps utilities in one fast, distraction-free sketch board.
             Your Dockerfiles, Kubernetes manifests, CI/CD pipelines, Terraform plans, and{" "}
             <code className="text-emerald-400">.env</code> files are processed right in your browser.
           </p>
@@ -282,7 +297,7 @@ export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
       <section className="space-y-3">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wider text-zinc-400">
-            13 Included Tools — Click any card to launch
+            14 Included Tools — Click any card to launch
           </h2>
           <span className="hidden sm:inline text-xs text-zinc-500">
             Shortcuts: <code className="text-zinc-300">Ctrl+K</code> or{" "}
