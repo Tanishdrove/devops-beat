@@ -11,9 +11,10 @@ import {
   Position,
 } from "@xyflow/react";
 import dagre from "dagre";
-import { ArrowRightLeft, Clock, Flame, GitBranch, Code2 } from "lucide-react";
+import { ArrowRightLeft, Clock, Flame, GitBranch, Code2, Plus } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
 import {
+  AZURE_MARKETPLACE_TASKS,
   parsePipeline,
   serializePipeline,
   type CicdFormat,
@@ -130,28 +131,48 @@ pool:
 stages:
   - stage: Verify
     jobs:
-      - job: lint
-        displayName: Lint Code
+      - job: lint_and_test
+        displayName: Lint & Unit Tests
         steps:
-          - script: npm ci && npm run lint
-      - job: unit_test
-        displayName: Unit Tests
+          - task: NodeTool@0
+            displayName: Use Node.js 22.x
+            inputs:
+              versionSpec: 22.x
+          - script: npm ci && npm run lint && npm test
+          - task: PublishTestResults@2
+            displayName: Publish Test Results
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: "**/junit.xml"
+      - job: security_scan
+        displayName: SonarQube Scan
         steps:
-          - script: npm test
+          - task: SonarQubeAnalyze@6
+            displayName: Run SonarQube Analysis
   - stage: Build
     dependsOn: Verify
     jobs:
       - job: docker_build
-        displayName: Docker Build
+        displayName: Build & Push Image
         steps:
-          - script: docker build -t app:latest .
+          - task: Docker@2
+            displayName: Docker buildAndPush
+            inputs:
+              command: buildAndPush
+              repository: myorg/app
+              dockerfile: Dockerfile
   - stage: Deploy
     dependsOn: Build
     jobs:
-      - job: deploy_prod
+      - job: deploy_aks
         displayName: Deploy to AKS
         steps:
-          - script: helm upgrade --install app ./chart`,
+          - task: HelmDeploy@0
+            displayName: Helm Upgrade
+            inputs:
+              command: upgrade
+              chartType: FilePath
+              chartPath: ./chart`,
 };
 
 function buildGraph(ir: PipelineIR): { nodes: Node[]; edges: Edge[] } {
@@ -319,6 +340,28 @@ export function CicdStudio() {
           </select>
         </div>
       </div>
+
+      {sourceFormat === "azure" && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-zinc-800 bg-zinc-900/60 px-3 py-2">
+          <span className="text-[11px] font-medium text-zinc-400 mr-1">
+            Insert Azure Marketplace Task:
+          </span>
+          {AZURE_MARKETPLACE_TASKS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() =>
+                setCode((prev) => `${prev.trimEnd()}\n${t.yamlSnippet}`)
+              }
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] font-mono text-sky-300 transition-colors cursor-pointer"
+              title={`Append ${t.label} (${t.category})`}
+            >
+              <Plus className="w-3 h-3" />
+              {t.label}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <CodeEditor

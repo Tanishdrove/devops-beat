@@ -1,5 +1,89 @@
 import * as yaml from "js-yaml";
 
+export interface AzureMarketplaceTask {
+  id: string;
+  label: string;
+  category: "Container" | "Cloud & IaC" | "Kubernetes" | "Build & Test" | "Security";
+  yamlSnippet: string;
+}
+
+export const AZURE_MARKETPLACE_TASKS: AzureMarketplaceTask[] = [
+  {
+    id: "Docker@2",
+    label: "Docker@2",
+    category: "Container",
+    yamlSnippet: `          - task: Docker@2
+            displayName: Build and push image
+            inputs:
+              command: buildAndPush
+              repository: myorg/app
+              dockerfile: Dockerfile
+              tags: $(Build.BuildId)`,
+  },
+  {
+    id: "HelmDeploy@0",
+    label: "HelmDeploy@0",
+    category: "Kubernetes",
+    yamlSnippet: `          - task: HelmDeploy@0
+            displayName: Helm upgrade
+            inputs:
+              connectionType: Kubernetes Service Connection
+              command: upgrade
+              chartType: FilePath
+              chartPath: ./chart
+              releaseName: app`,
+  },
+  {
+    id: "TerraformTaskV4@4",
+    label: "TerraformTaskV4@4",
+    category: "Cloud & IaC",
+    yamlSnippet: `          - task: TerraformTaskV4@4
+            displayName: Terraform apply
+            inputs:
+              provider: azurerm
+              command: apply
+              workingDirectory: $(System.DefaultWorkingDirectory)/infra`,
+  },
+  {
+    id: "AzureCLI@2",
+    label: "AzureCLI@2",
+    category: "Cloud & IaC",
+    yamlSnippet: `          - task: AzureCLI@2
+            displayName: Run Azure CLI
+            inputs:
+              azureSubscription: prod-service-connection
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: az aks get-credentials -g rg-prod -n aks-prod`,
+  },
+  {
+    id: "NodeTool@0",
+    label: "NodeTool@0",
+    category: "Build & Test",
+    yamlSnippet: `          - task: NodeTool@0
+            displayName: Use Node.js 22.x
+            inputs:
+              versionSpec: 22.x`,
+  },
+  {
+    id: "SonarQubeAnalyze@6",
+    label: "SonarQubeAnalyze@6",
+    category: "Security",
+    yamlSnippet: `          - task: SonarQubeAnalyze@6
+            displayName: Run SonarQube analysis`,
+  },
+  {
+    id: "PublishTestResults@2",
+    label: "PublishTestResults@2",
+    category: "Build & Test",
+    yamlSnippet: `          - task: PublishTestResults@2
+            displayName: Publish JUnit results
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: "**/junit.xml"`,
+  },
+];
+
 export type CicdFormat = "github" | "gitlab" | "jenkins" | "bitbucket" | "azure";
 
 export interface PipelineJob {
@@ -348,7 +432,11 @@ function parseAzurePipelines(input: string): Omit<PipelineIR, "criticalPath" | "
         if (typeof obj.script === "string") return obj.script.split("\n")[0].trim();
         if (typeof obj.bash === "string") return obj.bash.split("\n")[0].trim();
         if (typeof obj.pwsh === "string") return obj.pwsh.split("\n")[0].trim();
-        if (typeof obj.task === "string") return `task: ${obj.task}`;
+        if (typeof obj.task === "string") {
+          const inputs = obj.inputs as Record<string, unknown> | undefined;
+          const cmd = typeof inputs?.command === "string" ? ` (${inputs.command})` : "";
+          return `task: ${obj.task}${cmd}`;
+        }
         if (typeof obj.displayName === "string") return obj.displayName;
       }
       return "step";
@@ -544,6 +632,50 @@ export function serializePipeline(ir: PipelineIR, target: CicdFormat): string {
   }
 
   if (target === "azure") {
+    const mapStepToAzure = (step: string): Record<string, unknown> => {
+      const lower = step.toLowerCase();
+      if (lower.startsWith("task:")) {
+        const taskName = step.replace(/^task:\s*/i, "").split(" ")[0].trim();
+        return { task: taskName, displayName: `Run ${taskName}` };
+      }
+      if (lower.includes("actions/setup-node")) {
+        return {
+          task: "NodeTool@0",
+          displayName: "Setup Node.js",
+          inputs: { versionSpec: "20.x" },
+        };
+      }
+      if (lower.includes("docker build")) {
+        return {
+          task: "Docker@2",
+          displayName: "Build and push Docker image",
+          inputs: { command: "buildAndPush", dockerfile: "Dockerfile" },
+        };
+      }
+      if (lower.includes("helm upgrade") || lower.includes("helm install")) {
+        return {
+          task: "HelmDeploy@0",
+          displayName: "Deploy Helm chart",
+          inputs: { command: "upgrade", chartType: "FilePath", chartPath: "./chart" },
+        };
+      }
+      if (lower.includes("terraform ")) {
+        return {
+          task: "TerraformTaskV4@4",
+          displayName: "Run Terraform",
+          inputs: { provider: "azurerm", command: "plan" },
+        };
+      }
+      if (lower.startsWith("az ")) {
+        return {
+          task: "AzureCLI@2",
+          displayName: "Run Azure CLI",
+          inputs: { scriptType: "bash", scriptLocation: "inlineScript", inlineScript: step },
+        };
+      }
+      return { script: step };
+    };
+
     return yaml.dump({
       trigger: ir.triggers.length ? ir.triggers : ["main"],
       pool: { vmImage: "ubuntu-latest" },
@@ -551,9 +683,7 @@ export function serializePipeline(ir: PipelineIR, target: CicdFormat): string {
         job: job.id,
         displayName: job.name,
         ...(job.needs.length > 0 ? { dependsOn: job.needs } : {}),
-        steps: (job.steps.length ? job.steps : ["echo 'done'"]).map((s) => ({
-          script: s,
-        })),
+        steps: (job.steps.length ? job.steps : ["echo 'done'"]).map(mapStepToAzure),
       })),
     });
   }
