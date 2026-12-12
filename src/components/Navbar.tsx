@@ -35,13 +35,13 @@ const TOOLS: {
   shortLabel: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: "secrets", label: "Secret Sharer", shortLabel: "Secrets", icon: Lock },
-  { id: "cicd", label: "CI/CD & DAG", shortLabel: "CI/CD", icon: GitBranch },
-  { id: "dockerfile", label: "Dockerfile Lint", shortLabel: "Docker", icon: Container },
-  { id: "kubernetes", label: "K8s / Helm Lint", shortLabel: "K8s", icon: Boxes },
-  { id: "cron", label: "Cron / systemd", shortLabel: "Cron", icon: CalendarClock },
-  { id: "cidr", label: "VPC CIDR", shortLabel: "CIDR", icon: Network },
-  { id: "terraform", label: "TF Plan / Drift", shortLabel: "TF Plan", icon: GitCompare },
+  { id: "secrets", label: "Secrets", shortLabel: "Secrets", icon: Lock },
+  { id: "cicd", label: "CI/CD", shortLabel: "CI/CD", icon: GitBranch },
+  { id: "dockerfile", label: "Dockerfile", shortLabel: "Docker", icon: Container },
+  { id: "kubernetes", label: "K8s / Helm", shortLabel: "K8s", icon: Boxes },
+  { id: "cron", label: "Cron", shortLabel: "Cron", icon: CalendarClock },
+  { id: "cidr", label: "VPC CIDR", shortLabel: "VPC", icon: Network },
+  { id: "terraform", label: "TF Plan", shortLabel: "TF", icon: GitCompare },
 ];
 
 export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
@@ -57,7 +57,7 @@ export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
             <span className="font-semibold text-sm tracking-tight text-zinc-100">
               DevOps Beat
             </span>
-            <span className="hidden md:block text-[11px] text-zinc-500">
+            <span className="hidden xl:block text-[11px] text-zinc-500">
               Privacy-First Workbench
             </span>
           </div>
@@ -66,7 +66,7 @@ export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
         {/* Tool Switcher */}
         <nav
           aria-label="DevOps Tools"
-          className="flex items-center gap-1 p-1 rounded-xl bg-zinc-900/90 border border-zinc-800 overflow-x-auto"
+          className="no-scrollbar flex items-center gap-0.5 p-1 rounded-xl bg-zinc-900/90 border border-zinc-800 overflow-x-auto"
         >
           {TOOLS.map((tool) => {
             const Icon = tool.icon;
@@ -77,15 +77,15 @@ export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
                 type="button"
                 onClick={() => onSelectTool(tool.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap cursor-pointer",
+                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap cursor-pointer",
                   active
                     ? "bg-zinc-800 text-emerald-300 shadow-sm border border-zinc-700/70"
                     : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 border border-transparent"
                 )}
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span className="hidden sm:inline">{tool.label}</span>
-                <span className="sm:hidden">{tool.shortLabel}</span>
+                <span className="hidden md:inline">{tool.label}</span>
+                <span className="md:hidden">{tool.shortLabel}</span>
               </button>
             );
           })}
@@ -93,7 +93,7 @@ export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
 
         {/* Privacy Badge & Theme Toggle */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-medium text-emerald-300 shrink-0">
+          <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-medium text-emerald-300 shrink-0">
             <ShieldCheck className="w-3.5 h-3.5" />
             <span>100% Client-Side</span>
           </div>

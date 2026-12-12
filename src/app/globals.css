@@ -30,6 +30,16 @@ html.light {
   --color-sky-400: #0284c7;
 }
 
+/* Hide scrollbar utility for compact navbars */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Custom subtle scrollbars for code editors & panels */
 ::-webkit-scrollbar {
   width: 8px;
