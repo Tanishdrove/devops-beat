@@ -15,18 +15,13 @@ import {
   type Node,
 } from "@xyflow/react";
 import {
-  Cloud,
   Code2,
-  Database,
-  Globe,
   ImageDown,
-  Layers,
   Plus,
   Search,
-  Server,
-  Shield,
   Trash2,
 } from "lucide-react";
+import { CloudServiceIcon } from "@/components/tools/CloudIcons";
 import {
   exportInfraToMermaid,
   INFRA_PALETTE,
@@ -72,28 +67,7 @@ const VENDOR_STYLE: Record<
   },
 };
 
-function VendorIcon({ vendor, label }: { vendor: CloudVendor; label: string }) {
-  const lower = label.toLowerCase();
-  const color = VENDOR_STYLE[vendor].badgeText;
-  if (lower.includes("sql") || lower.includes("rds") || lower.includes("s3") || lower.includes("blob") || lower.includes("storage") || lower.includes("redis")) {
-    return <Database className="w-3.5 h-3.5 shrink-0" style={{ color }} />;
-  }
-  if (lower.includes("waf") || lower.includes("vault") || lower.includes("firewall")) {
-    return <Shield className="w-3.5 h-3.5 shrink-0" style={{ color }} />;
-  }
-  if (lower.includes("cloudfront") || lower.includes("front door") || lower.includes("users") || lower.includes("lb") || lower.includes("alb") || lower.includes("gateway")) {
-    return <Globe className="w-3.5 h-3.5 shrink-0" style={{ color }} />;
-  }
-  if (lower.includes("eks") || lower.includes("aks") || lower.includes("gke")) {
-    return <Layers className="w-3.5 h-3.5 shrink-0" style={{ color }} />;
-  }
-  if (vendor === "common") {
-    return <Server className="w-3.5 h-3.5 shrink-0" style={{ color }} />;
-  }
-  return <Cloud className="w-3.5 h-3.5 shrink-0" style={{ color }} />;
-}
-
-function toFlowNode(item: InfraNodeItem, isSelected: boolean): Node {
+function toFlowNode(item: InfraNodeItem, isSelected: boolean, iconId?: string): Node {
   const vs = VENDOR_STYLE[item.vendor];
   return {
     id: item.id,
@@ -106,7 +80,12 @@ function toFlowNode(item: InfraNodeItem, isSelected: boolean): Node {
         <div className="text-left">
           <div className="flex items-center justify-between gap-1.5">
             <div className="flex items-center gap-1.5 min-w-0">
-              <VendorIcon vendor={item.vendor} label={item.label} />
+              <CloudServiceIcon
+                id={iconId}
+                vendor={item.vendor}
+                label={item.label}
+                className="w-5 h-5 shrink-0"
+              />
               <span className="text-xs font-semibold text-zinc-100 truncate">
                 {item.label}
               </span>
@@ -257,7 +236,7 @@ export function InfraDiagramBuilder() {
       x: 120 + (nodes.length % 4) * 60,
       y: 80 + (nodes.length % 4) * 55,
     };
-    setNodes((prev) => [...prev, toFlowNode(newItem, true)]);
+    setNodes((prev) => [...prev, toFlowNode(newItem, true, p.id)]);
     setSelectedId(id);
   };
 
@@ -392,7 +371,12 @@ export function InfraDiagramBuilder() {
                 className="w-full px-2.5 py-2 rounded-lg border border-zinc-800 bg-zinc-950/70 hover:bg-zinc-800 flex items-center justify-between gap-2 text-left cursor-pointer"
               >
                 <div className="flex items-center gap-2 min-w-0">
-                  <VendorIcon vendor={item.vendor} label={item.label} />
+                  <CloudServiceIcon
+                    id={item.id}
+                    vendor={item.vendor}
+                    label={item.label}
+                    className="w-6 h-6 shrink-0"
+                  />
                   <div className="min-w-0">
                     <div className="text-xs font-medium text-zinc-100 truncate">
                       {item.label}
