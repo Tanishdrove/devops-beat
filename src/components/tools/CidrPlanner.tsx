@@ -150,7 +150,6 @@ function buildNetworkGraph(
       id: "igw->nat",
       source: "igw",
       target: "nat",
-      animated: true,
       markerEnd: { type: MarkerType.ArrowClosed, color: "#38bdf8" },
       style: { stroke: "#38bdf8", strokeWidth: 1.5 },
     });
@@ -215,7 +214,6 @@ function buildNetworkGraph(
       id: "onprem->vpn",
       source: "onprem",
       target: "vpn",
-      animated: vpnValid,
       style: {
         stroke: vpnValid ? "#a855f7" : "#f43f5e",
         strokeDasharray: "5 4",

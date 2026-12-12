@@ -66,7 +66,6 @@ a.rounded-lg.border {
   border-width: 1.5px;
   border-color: var(--sketch-border);
   box-shadow: 2px 2px 0px var(--sketch-shadow);
-  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
 }
 
 button.rounded-lg.border:active {

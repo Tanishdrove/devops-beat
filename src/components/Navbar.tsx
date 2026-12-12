@@ -46,7 +46,7 @@ const TOOLS: {
 
 export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
   return (
-    <header className="sticky top-0 z-40 border-b border-zinc-800/90 bg-zinc-950/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-zinc-800/90 bg-zinc-950">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         {/* Brand */}
         <div className="flex items-center gap-2.5 shrink-0">
@@ -77,7 +77,7 @@ export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
                 type="button"
                 onClick={() => onSelectTool(tool.id)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap cursor-pointer",
+                  "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap cursor-pointer",
                   active
                     ? "bg-zinc-800 text-emerald-300 shadow-sm border border-zinc-700/70"
                     : "text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 border border-transparent"

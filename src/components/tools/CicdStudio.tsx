@@ -255,7 +255,6 @@ function buildGraph(ir: PipelineIR): { nodes: Node[]; edges: Edge[] } {
         id: `${dep}->${job.id}`,
         source: dep,
         target: job.id,
-        animated: isCritEdge,
         markerEnd: {
           type: MarkerType.ArrowClosed,
           color: isCritEdge ? "#f59e0b" : "#71717a",
