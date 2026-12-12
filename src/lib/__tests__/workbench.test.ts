@@ -102,11 +102,19 @@ describe("Cron & systemd Debugger", () => {
 });
 
 describe("VPC CIDR Planner", () => {
-  it("carves 9 subnets for 3 AZs and outputs Terraform locals", () => {
-    const plan = planVpcSubnets("10.0.0.0/16", 3, 4);
+  it("carves 9 AZ-scoped subnets for AWS with 5 reserved IPs", () => {
+    const plan = planVpcSubnets("10.0.0.0/16", 3, 4, "aws");
     expect(plan.error).toBeUndefined();
     expect(plan.subnets).toHaveLength(9);
     expect(plan.subnets[0].cidr).toBe("10.0.0.0/20");
+    expect(plan.subnets[0].usableIps).toBe(4091);
     expect(plan.terraformLocals).toContain("public_subnets");
+  });
+
+  it("carves 3 regional subnets for GCP with 4 reserved IPs", () => {
+    const plan = planVpcSubnets("10.0.0.0/16", 3, 4, "gcp");
+    expect(plan.error).toBeUndefined();
+    expect(plan.subnets).toHaveLength(3);
+    expect(plan.subnets[0].usableIps).toBe(4092);
   });
 });

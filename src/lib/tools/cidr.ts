@@ -1,3 +1,5 @@
+export type CloudProvider = "aws" | "azure" | "gcp";
+
 export interface CidrInfo {
   valid: boolean;
   error?: string;
@@ -106,16 +108,34 @@ export function parseCidr(input: string): CidrInfo {
 export function planVpcSubnets(
   vpcCidr: string,
   azCount: 2 | 3 = 3,
-  subnetPrefixOffset = 4
+  subnetPrefixOffset = 4,
+  cloud: CloudProvider = "aws"
 ): {
   info: CidrInfo;
   subnets: PlannedSubnet[];
   terraformLocals: string;
+  reservedPerSubnet: number;
+  cloudNote: string;
   error?: string;
 } {
+  const reservedPerSubnet = cloud === "gcp" ? 4 : 5;
+  const cloudNote =
+    cloud === "aws"
+      ? "AWS reserves 5 IPs per subnet (.0, .1, .2, .3, .255). Subnets are AZ-scoped."
+      : cloud === "azure"
+      ? "Azure reserves 5 IPs per subnet (.0, .1, .2, .3, .255). Subnets are regional."
+      : "GCP reserves 4 IPs per subnet (.0, .1, second-to-last, .255). Subnets are regional.";
+
   const info = parseCidr(vpcCidr);
   if (!info.valid) {
-    return { info, subnets: [], terraformLocals: "", error: info.error };
+    return {
+      info,
+      subnets: [],
+      terraformLocals: "",
+      reservedPerSubnet,
+      cloudNote,
+      error: info.error,
+    };
   }
 
   const targetPrefix = info.prefix + subnetPrefixOffset;
@@ -124,37 +144,46 @@ export function planVpcSubnets(
       info,
       subnets: [],
       terraformLocals: "",
+      reservedPerSubnet,
+      cloudNote,
       error: `Subnet prefix /${targetPrefix} is too small (max /28). Reduce offset or use a larger VPC block.`,
     };
   }
 
   const totalSlots = Math.pow(2, subnetPrefixOffset);
-  const neededSlots = azCount * 3;
+  const regionsOrAzs =
+    cloud === "aws"
+      ? ["az-a", "az-b", "az-c"].slice(0, azCount)
+      : cloud === "azure"
+      ? ["region-primary"]
+      : ["region-primary"];
+  const neededSlots = regionsOrAzs.length * 3;
   if (totalSlots < neededSlots) {
     return {
       info,
       subnets: [],
       terraformLocals: "",
-      error: `Need ${neededSlots} subnets (${azCount} AZs × 3 tiers), but +${subnetPrefixOffset} bits only yields ${totalSlots} subnets.`,
+      reservedPerSubnet,
+      cloudNote,
+      error: `Need ${neededSlots} subnets, but +${subnetPrefixOffset} bits only yields ${totalSlots} subnets.`,
     };
   }
 
   const subnetSize = Math.pow(2, 32 - targetPrefix);
-  const azLabels = ["a", "b", "c"].slice(0, azCount);
   const tiers: PlannedSubnet["tier"][] = ["Public", "Private", "Database"];
   const subnets: PlannedSubnet[] = [];
 
   let slotIndex = 0;
   for (const tier of tiers) {
-    for (const az of azLabels) {
+    for (const scope of regionsOrAzs) {
       const subNetInt = (info.netInt + slotIndex * subnetSize) >>> 0;
       const subBcast = (subNetInt + subnetSize - 1) >>> 0;
       subnets.push({
-        name: `${tier.toLowerCase()}-az-${az}`,
+        name: `${cloud}-${tier.toLowerCase()}-${scope}`,
         tier,
-        az: `az-${az}`,
+        az: scope,
         cidr: `${intToIp(subNetInt)}/${targetPrefix}`,
-        usableIps: Math.max(0, subnetSize - 2),
+        usableIps: Math.max(0, subnetSize - reservedPerSubnet),
         range: `${intToIp((subNetInt + 1) >>> 0)} – ${intToIp((subBcast - 1) >>> 0)}`,
       });
       slotIndex++;
@@ -167,8 +196,10 @@ export function planVpcSubnets(
       .map((s) => `    "${s.cidr}", # ${s.name}`)
       .join("\n");
 
+  const blockName = cloud === "azure" ? "vnet_cidr" : "vpc_cidr";
   const terraformLocals = `locals {
-  vpc_cidr = "${info.cidr}"
+  cloud    = "${cloud}"
+  ${blockName} = "${info.cidr}"
 
   public_subnets = [
 ${byTier("Public")}
@@ -183,5 +214,5 @@ ${byTier("Database")}
   ]
 }`;
 
-  return { info, subnets, terraformLocals };
+  return { info, subnets, terraformLocals, reservedPerSubnet, cloudNote };
 }

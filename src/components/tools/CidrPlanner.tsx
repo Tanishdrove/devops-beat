@@ -2,18 +2,19 @@
 
 import React, { useMemo, useState } from "react";
 import { Network, AlertCircle } from "lucide-react";
-import { planVpcSubnets } from "@/lib/tools/cidr";
+import { planVpcSubnets, type CloudProvider } from "@/lib/tools/cidr";
 import { CodeEditor } from "@/components/CodeEditor";
 import { cn } from "@/lib/utils";
 
 export function CidrPlanner() {
   const [vpcCidr, setVpcCidr] = useState("10.0.0.0/16");
+  const [cloud, setCloud] = useState<CloudProvider>("aws");
   const [azCount, setAzCount] = useState<2 | 3>(3);
   const [offset, setOffset] = useState(4);
 
   const plan = useMemo(
-    () => planVpcSubnets(vpcCidr, azCount, offset),
-    [vpcCidr, azCount, offset]
+    () => planVpcSubnets(vpcCidr, azCount, offset, cloud),
+    [vpcCidr, azCount, offset, cloud]
   );
 
   return (
@@ -44,45 +45,61 @@ export function CidrPlanner() {
       </div>
 
       {/* Controls */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 flex flex-wrap items-center gap-4">
-        <div className="flex items-center gap-2 flex-1 min-w-[200px]">
-          <Network className="w-4 h-4 text-emerald-400 shrink-0" />
-          <input
-            type="text"
-            value={vpcCidr}
-            onChange={(e) => setVpcCidr(e.target.value)}
-            aria-label="VPC CIDR"
-            placeholder="10.0.0.0/16"
-            className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
-          />
-        </div>
+      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            aria-label="Cloud provider"
+            value={cloud}
+            onChange={(e) => setCloud(e.target.value as CloudProvider)}
+            className="px-2.5 py-2 text-xs rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none"
+          >
+            <option value="aws">Cloud: AWS (AZ-scoped)</option>
+            <option value="azure">Cloud: Azure (Regional VNet)</option>
+            <option value="gcp">Cloud: GCP (Regional VPC)</option>
+          </select>
 
-        <select
-          aria-label="Availability Zones"
-          value={azCount}
-          onChange={(e) => setAzCount(Number(e.target.value) as 2 | 3)}
-          className="px-2.5 py-2 text-xs rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none"
-        >
-          <option value={2}>2 Availability Zones</option>
-          <option value={3}>3 Availability Zones</option>
-        </select>
-
-        <select
-          aria-label="Subnet bit offset"
-          value={offset}
-          onChange={(e) => setOffset(Number(e.target.value))}
-          className="px-2.5 py-2 text-xs rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none"
-        >
-          <option value={4}>+4 bits (16 subnets)</option>
-          <option value={5}>+5 bits (32 subnets)</option>
-          <option value={6}>+6 bits (64 subnets)</option>
-        </select>
-
-        {plan.info.valid && (
-          <div className="text-xs text-zinc-400 font-mono">
-            Total: {plan.info.totalIps.toLocaleString()} IPs
+          <div className="flex items-center gap-2 flex-1 min-w-[180px]">
+            <Network className="w-4 h-4 text-emerald-400 shrink-0" />
+            <input
+              type="text"
+              value={vpcCidr}
+              onChange={(e) => setVpcCidr(e.target.value)}
+              aria-label="VPC CIDR"
+              placeholder="10.0.0.0/16"
+              className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-100 focus:outline-none focus:border-emerald-500/50"
+            />
           </div>
-        )}
+
+          {cloud === "aws" && (
+            <select
+              aria-label="Availability Zones"
+              value={azCount}
+              onChange={(e) => setAzCount(Number(e.target.value) as 2 | 3)}
+              className="px-2.5 py-2 text-xs rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none"
+            >
+              <option value={2}>2 Availability Zones</option>
+              <option value={3}>3 Availability Zones</option>
+            </select>
+          )}
+
+          <select
+            aria-label="Subnet bit offset"
+            value={offset}
+            onChange={(e) => setOffset(Number(e.target.value))}
+            className="px-2.5 py-2 text-xs rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none"
+          >
+            <option value={4}>+4 bits (16 subnets)</option>
+            <option value={5}>+5 bits (32 subnets)</option>
+            <option value={6}>+6 bits (64 subnets)</option>
+          </select>
+
+          {plan.info.valid && (
+            <div className="text-xs text-zinc-400 font-mono">
+              Total: {plan.info.totalIps.toLocaleString()} IPs
+            </div>
+          )}
+        </div>
+        <div className="text-[11px] text-zinc-400">{plan.cloudNote}</div>
       </div>
 
       {plan.error ? (
