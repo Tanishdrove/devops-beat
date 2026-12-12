@@ -76,12 +76,13 @@ function buildNetworkGraph(
     },
     style: {
       width: 190,
-      borderRadius: 10,
+      borderRadius: 12,
       padding: "8px 10px",
       background: "var(--color-zinc-900)",
       border: enableIgw
-        ? "1px solid var(--color-emerald-400)"
-        : "1px dashed var(--color-zinc-600)",
+        ? "2px solid var(--color-emerald-400)"
+        : "2px dashed var(--color-zinc-600)",
+      boxShadow: "3px 3px 0px var(--sketch-shadow, #020617)",
       opacity: enableIgw ? 1 : 0.55,
       cursor: "pointer",
     },
@@ -270,14 +271,15 @@ function buildNetworkGraph(
         },
         style: {
           width: 185,
-          borderRadius: 10,
+          borderRadius: 12,
           padding: "8px 10px",
           background: "var(--color-zinc-900)",
           border: isSelected
-            ? `2px solid ${accentColor}`
+            ? `2.5px solid ${accentColor}`
             : isDisabled
-            ? "1px dashed var(--color-zinc-700)"
-            : `1px solid ${accentColor}`,
+            ? "2px dashed var(--color-zinc-700)"
+            : `2px solid ${accentColor}`,
+          boxShadow: "3px 3px 0px var(--sketch-shadow, #020617)",
           opacity: isDisabled ? 0.45 : 1,
           cursor: "pointer",
         },

@@ -12,6 +12,8 @@ html.light {
   color-scheme: light;
   --board-bg: #f4f3ef;
   --board-dot: #d6d3c9;
+  --sketch-border: #292524;
+  --sketch-shadow: #292524;
   --color-zinc-950: #f4f3ef;
   --color-zinc-900: #fbfaf7;
   --color-zinc-800: #dcd9cf;
@@ -40,12 +42,36 @@ html.dark {
   color-scheme: dark;
   --board-bg: #0b0d11;
   --board-dot: #232834;
+  --sketch-border: #475569;
+  --sketch-shadow: #020617;
 }
 
 body {
   background-color: var(--board-bg, #0b0d11);
   background-image: radial-gradient(var(--board-dot, #232834) 1px, transparent 1px);
   background-size: 22px 22px;
+}
+
+/* Cartoonish / Excalidraw-style bold borders & offset sketch shadows */
+.rounded-xl.border,
+.rounded-2xl.border {
+  border-width: 2px;
+  border-color: var(--sketch-border);
+  box-shadow: 3px 3px 0px var(--sketch-shadow);
+}
+
+button.rounded-lg.border,
+select.rounded-lg.border,
+a.rounded-lg.border {
+  border-width: 1.5px;
+  border-color: var(--sketch-border);
+  box-shadow: 2px 2px 0px var(--sketch-shadow);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+}
+
+button.rounded-lg.border:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0px var(--sketch-shadow);
 }
 
 /* Hide scrollbar utility for compact navbars */

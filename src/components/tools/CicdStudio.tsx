@@ -234,15 +234,15 @@ function buildGraph(ir: PipelineIR): { nodes: Node[]; edges: Edge[] } {
       },
       style: {
         width: 190,
-        borderRadius: 10,
+        borderRadius: 12,
         padding: "10px 12px",
         background: isCritical
           ? "color-mix(in srgb, var(--color-amber-400) 10%, var(--color-zinc-900))"
           : "var(--color-zinc-900)",
         border: isCritical
-          ? "1px solid var(--color-amber-400)"
-          : "1px solid var(--color-zinc-700)",
-        boxShadow: isCritical ? "0 0 18px rgba(245, 158, 11, 0.14)" : "none",
+          ? "2px solid var(--color-amber-400)"
+          : "2px solid var(--sketch-border, #475569)",
+        boxShadow: "3px 3px 0px var(--sketch-shadow, #020617)",
       },
     };
   });
