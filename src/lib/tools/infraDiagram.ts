@@ -7,7 +7,7 @@ export interface InfraPaletteItem {
   subtitle: string;
 }
 
-export type InfraNodeKind = "service" | "group" | "text";
+export type InfraNodeKind = "service" | "group" | "text" | "box" | "pill" | "diamond";
 
 export interface InfraNodeItem {
   id: string;
@@ -18,6 +18,7 @@ export interface InfraNodeItem {
   width?: number;
   height?: number;
   color?: string;
+  zIndex?: number;
   x: number;
   y: number;
 }
@@ -28,6 +29,8 @@ export interface InfraEdgeItem {
   target: string;
   label?: string;
   dashed?: boolean;
+  color?: string;
+  edgeType?: "smoothstep" | "default";
 }
 
 export const INFRA_PALETTE: InfraPaletteItem[] = [
@@ -92,14 +95,14 @@ export const INFRA_TEMPLATES: Record<
       { id: "t1", label: "All DB traffic stays inside isolated subnet", subtitle: "", vendor: "common", nodeKind: "text", x: 470, y: 412 },
     ],
     edges: [
-      { id: "ee1", source: "e1", target: "e2", label: "HTTPS" },
-      { id: "ee2", source: "e2", target: "e3", dashed: true },
-      { id: "ee3", source: "e2", target: "p1", label: "TLS" },
-      { id: "ee4", source: "p1", target: "a1" },
-      { id: "ee5", source: "a1", target: "p2", dashed: true },
-      { id: "ee6", source: "a1", target: "a2" },
-      { id: "ee7", source: "a1", target: "d1", label: "TCP 5432" },
-      { id: "ee8", source: "d1", target: "d2", dashed: true },
+      { id: "ee1", source: "e1", target: "e2", label: "HTTPS", color: "#f59e0b" },
+      { id: "ee2", source: "e2", target: "e3", dashed: true, color: "#10b981" },
+      { id: "ee3", source: "e2", target: "p1", label: "TLS", color: "#f59e0b" },
+      { id: "ee4", source: "p1", target: "a1", color: "#38bdf8" },
+      { id: "ee5", source: "a1", target: "p2", dashed: true, color: "#38bdf8" },
+      { id: "ee6", source: "a1", target: "a2", color: "#a855f7" },
+      { id: "ee7", source: "a1", target: "d1", label: "TCP 5432", color: "#ec4899" },
+      { id: "ee8", source: "d1", target: "d2", dashed: true, color: "#ec4899" },
     ],
   },
   "AWS 3-Tier Web": {
