@@ -124,12 +124,39 @@ function defaultZIndex(kind?: InfraNodeKind): number {
   return 10;
 }
 
+function textStyles(item: InfraNodeItem) {
+  const kind = item.nodeKind || "service";
+  const base = kind === "group" ? 11 : kind === "diamond" ? 11 : 12;
+  const subBase = kind === "diamond" ? 9 : 10;
+  const defWeight = kind === "group" ? 700 : kind === "text" ? 500 : 600;
+  const defAlign: "left" | "center" | "right" =
+    kind === "box" || kind === "pill" || kind === "diamond" ? "center" : "left";
+  const size = item.fontSize ?? base;
+  const common = {
+    fontStyle: item.italic ? "italic" : "normal",
+    textAlign: item.align ?? defAlign,
+  } as const;
+  return {
+    title: {
+      ...common,
+      fontSize: size,
+      fontWeight: item.bold === undefined ? defWeight : item.bold ? 700 : 400,
+      ...(item.textColor ? { color: item.textColor } : {}),
+    } as React.CSSProperties,
+    sub: {
+      ...common,
+      fontSize: Math.max(8, size - (base - subBase)),
+    } as React.CSSProperties,
+  };
+}
+
 function toFlowNode(
   item: InfraNodeItem,
   isSelected: boolean,
   iconId?: string
 ): Node {
   const z = item.zIndex ?? defaultZIndex(item.nodeKind);
+  const ts = textStyles(item);
 
   if (item.nodeKind === "group") {
     const color = item.color || "#38bdf8";
@@ -146,11 +173,11 @@ function toFlowNode(
         item,
         label: (
           <div className="flex items-center justify-between gap-2 px-1">
-            <span className="text-[11px] font-bold" style={{ color }}>
+            <span style={{ color, ...ts.title }}>
               {item.label}
             </span>
             {item.subtitle && (
-              <span className="text-[10px] font-mono text-zinc-400">
+              <span className="font-mono text-zinc-400" style={ts.sub}>
                 {item.subtitle}
               </span>
             )}
@@ -181,7 +208,7 @@ function toFlowNode(
       data: {
         item,
         label: (
-          <div className="text-left text-xs font-medium text-zinc-200 whitespace-pre-wrap">
+          <div className="text-zinc-200 whitespace-pre-wrap" style={ts.title}>
             {item.label || "Text note"}
           </div>
         ),
@@ -214,11 +241,11 @@ function toFlowNode(
         item,
         label: (
           <div className="text-center">
-            <div className="text-xs font-semibold text-zinc-100">
+            <div className="text-zinc-100" style={ts.title}>
               {item.label}
             </div>
             {item.subtitle && (
-              <div className="text-[10px] text-zinc-400 mt-0.5">
+              <div className="text-zinc-400 mt-0.5" style={ts.sub}>
                 {item.subtitle}
               </div>
             )}
@@ -268,11 +295,13 @@ function toFlowNode(
               />
             </svg>
             <div className="relative z-10 text-center px-3">
-              <div className="text-[11px] font-semibold text-zinc-100 leading-tight">
+              <div className="text-zinc-100 leading-tight" style={ts.title}>
                 {item.label}
               </div>
               {item.subtitle && (
-                <div className="text-[9px] text-zinc-400">{item.subtitle}</div>
+                <div className="text-zinc-400" style={ts.sub}>
+                  {item.subtitle}
+                </div>
               )}
             </div>
           </div>
@@ -304,13 +333,21 @@ function toFlowNode(
         <div className="text-left">
           <div className="flex items-center justify-between gap-1.5">
             <div className="flex items-center gap-1.5 min-w-0">
-              <CloudServiceIcon
-                id={iconId}
-                vendor={item.vendor}
-                label={item.label}
-                className="w-5 h-5 shrink-0"
-              />
-              <span className="text-xs font-semibold text-zinc-100 truncate">
+              <span
+                className="shrink-0 inline-flex"
+                style={{
+                  width: item.iconSize ?? 20,
+                  height: item.iconSize ?? 20,
+                }}
+              >
+                <CloudServiceIcon
+                  id={iconId}
+                  vendor={item.vendor}
+                  label={item.label}
+                  className="w-full h-full"
+                />
+              </span>
+              <span className="text-zinc-100 truncate" style={ts.title}>
                 {item.label}
               </span>
             </div>
@@ -322,7 +359,7 @@ function toFlowNode(
             </span>
           </div>
           {item.subtitle && (
-            <div className="text-[10px] text-zinc-400 mt-1 truncate">
+            <div className="text-zinc-400 mt-1 truncate" style={ts.sub}>
               {item.subtitle}
             </div>
           )}
@@ -409,6 +446,7 @@ export function InfraDiagramBuilder() {
     const nodeItems = nodes.map((n) => {
       const raw = (n.data as { item?: InfraNodeItem })?.item;
       return {
+        ...raw,
         id: n.id,
         label: raw?.label || n.id,
         subtitle: raw?.subtitle || "",
@@ -582,6 +620,8 @@ export function InfraDiagramBuilder() {
         if (n.id !== selectedId) return n;
         const raw = (n.data as { item?: InfraNodeItem })?.item;
         const nextItem: InfraNodeItem = {
+          ...raw,
+          ...patch,
           id: n.id,
           label: patch.label ?? raw?.label ?? n.id,
           subtitle: patch.subtitle ?? raw?.subtitle ?? "",
@@ -943,6 +983,105 @@ export function InfraDiagramBuilder() {
                     className="px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-200 w-16 font-mono"
                   />
                 </>
+              )}
+              <div className="flex items-center gap-1" title="Text formatting">
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSelectedNode({
+                      fontSize: Math.max(7, (selectedItem.fontSize ?? 12) - 1),
+                    })
+                  }
+                  className="px-1.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[10px] text-zinc-300 cursor-pointer"
+                  title="Smaller text"
+                >
+                  A−
+                </button>
+                <input
+                  type="number"
+                  min={7}
+                  max={72}
+                  value={selectedItem.fontSize ?? 12}
+                  onChange={(e) =>
+                    updateSelectedNode({
+                      fontSize: Math.min(72, Math.max(7, Number(e.target.value) || 12)),
+                    })
+                  }
+                  title="Font size (px)"
+                  className="px-1 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-200 w-12 font-mono text-center"
+                />
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSelectedNode({
+                      fontSize: Math.min(72, (selectedItem.fontSize ?? 12) + 1),
+                    })
+                  }
+                  className="px-1.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[12px] text-zinc-300 cursor-pointer"
+                  title="Larger text"
+                >
+                  A+
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSelectedNode({ bold: !selectedItem.bold })}
+                  className={cn(
+                    "w-6 h-6 rounded-md border border-zinc-800 text-[11px] font-bold cursor-pointer",
+                    selectedItem.bold ? "bg-zinc-700 text-white" : "bg-zinc-950 text-zinc-300"
+                  )}
+                  title="Bold"
+                >
+                  B
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateSelectedNode({ italic: !selectedItem.italic })}
+                  className={cn(
+                    "w-6 h-6 rounded-md border border-zinc-800 text-[11px] italic cursor-pointer",
+                    selectedItem.italic ? "bg-zinc-700 text-white" : "bg-zinc-950 text-zinc-300"
+                  )}
+                  title="Italic"
+                >
+                  I
+                </button>
+                {(["left", "center", "right"] as const).map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    onClick={() => updateSelectedNode({ align: a })}
+                    className={cn(
+                      "w-6 h-6 rounded-md border border-zinc-800 text-[10px] cursor-pointer",
+                      selectedItem.align === a
+                        ? "bg-zinc-700 text-white"
+                        : "bg-zinc-950 text-zinc-300"
+                    )}
+                    title={`Align ${a}`}
+                  >
+                    {a === "left" ? "⇤" : a === "center" ? "↔" : "⇥"}
+                  </button>
+                ))}
+                <input
+                  type="color"
+                  value={selectedItem.textColor || "#f4f4f5"}
+                  onChange={(e) => updateSelectedNode({ textColor: e.target.value })}
+                  title="Text color"
+                  className="w-6 h-6 rounded cursor-pointer bg-transparent border-0"
+                />
+              </div>
+              {(!selectedItem.nodeKind || selectedItem.nodeKind === "service") && (
+                <label className="flex items-center gap-1 text-[10px] text-zinc-400">
+                  Icon
+                  <input
+                    type="range"
+                    min={14}
+                    max={64}
+                    value={selectedItem.iconSize ?? 20}
+                    onChange={(e) =>
+                      updateSelectedNode({ iconSize: Number(e.target.value) })
+                    }
+                    className="w-16"
+                  />
+                </label>
               )}
               {(selectedItem.nodeKind === "group" ||
                 selectedItem.nodeKind === "box" ||

@@ -19,6 +19,12 @@ export interface InfraNodeItem {
   height?: number;
   color?: string;
   zIndex?: number;
+  fontSize?: number;
+  bold?: boolean;
+  italic?: boolean;
+  textColor?: string;
+  align?: "left" | "center" | "right";
+  iconSize?: number;
   x: number;
   y: number;
 }
@@ -388,6 +394,15 @@ export function exportInfraToDrawioXml(
           : "#a78bfa";
       style = `rounded=1;whiteSpace=wrap;html=1;fillColor=#18181b;strokeColor=${stroke};fontColor=#f4f4f5;strokeWidth=2;`;
     }
+
+    const fontExtra = `${n.fontSize ? `fontSize=${n.fontSize};` : ""}${
+      n.bold || n.italic
+        ? `fontStyle=${(n.bold ? 1 : 0) + (n.italic ? 2 : 0)};`
+        : ""
+    }${n.textColor ? `fontColor=${n.textColor};` : ""}${
+      n.align ? `align=${n.align};` : ""
+    }`;
+    style += fontExtra;
 
     return `        <mxCell id="${cid}" value="${escapeXml(
       label
