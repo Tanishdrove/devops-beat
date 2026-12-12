@@ -194,7 +194,7 @@ export function CodeEditor({
         <div
           ref={lineNumbersRef}
           aria-hidden="true"
-          className="select-none py-3 px-2.5 text-right font-mono text-xs leading-6 text-zinc-600 bg-zinc-950/40 border-r border-zinc-800/80 overflow-hidden min-w-[2.75rem]"
+          className="select-none py-3 px-2.5 text-right font-mono text-[13px] leading-6 text-zinc-600 bg-zinc-950/40 border-r border-zinc-800/80 overflow-hidden min-w-[2.75rem]"
         >
           {Array.from({ length: lineCount }, (_, i) => (
             <div key={i + 1}>{i + 1}</div>
@@ -212,7 +212,7 @@ export function CodeEditor({
           placeholder={placeholder}
           aria-label={label || "Code editor"}
           className={cn(
-            "flex-1 w-full h-full resize-none bg-transparent py-3 px-3.5 font-mono text-xs leading-6 text-zinc-100 placeholder:text-zinc-600 focus:outline-none overflow-auto",
+            "flex-1 w-full h-full resize-none bg-transparent py-3 px-3.5 font-mono text-[13px] leading-6 text-zinc-100 placeholder:text-zinc-600 focus:outline-none overflow-auto",
             wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"
           )}
         />

@@ -176,10 +176,10 @@ export function SecretSharer() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-zinc-100">
+          <h1 className="text-xl font-bold tracking-tight text-zinc-100">
             Zero-Knowledge .env &amp; Secret Sharer
           </h1>
-          <p className="text-xs text-zinc-400">
+          <p className="text-sm text-zinc-400 leading-relaxed">
             Encrypted in your browser with AES-256-GCM. The decryption key lives in the URL{" "}
             <code className="text-emerald-400">#fragment</code> and is never sent to the server.
           </p>

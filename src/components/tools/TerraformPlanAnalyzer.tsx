@@ -89,10 +89,10 @@ export function TerraformPlanAnalyzer() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-zinc-100">
+          <h1 className="text-xl font-bold tracking-tight text-zinc-100">
             Terraform Plan &amp; Drift Analyzer
           </h1>
-          <p className="text-xs text-zinc-400">
+          <p className="text-sm text-zinc-400 leading-relaxed">
             Paste <code className="text-emerald-400">terraform plan</code> output to spot out-of-band drift, forced replacements, and destructive changes.
           </p>
         </div>

@@ -94,11 +94,11 @@ export function KubernetesLinter() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-zinc-100">
+          <h1 className="text-xl font-bold tracking-tight text-zinc-100">
             Kubernetes &amp; Helm Manifest Linter
           </h1>
-          <p className="text-xs text-zinc-400">
-            Flags missing resource limits, root containers, :latest tags, probes, and deprecated API versions.
+          <p className="text-sm text-zinc-400 leading-relaxed">
+            Flags missing resource limits, root containers, :latest tags, probes, typos, and deprecated API versions.
           </p>
         </div>
 

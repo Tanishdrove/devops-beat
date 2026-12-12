@@ -553,11 +553,11 @@ export function CidrPlanner() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-zinc-100">
+          <h1 className="text-xl font-bold tracking-tight text-zinc-100">
             Multi-Cloud VPC CIDR &amp; Topology Planner
           </h1>
-          <p className="text-xs text-zinc-400">
-            Click nodes in the network diagram to toggle IGW/NAT routing or enable/disable subnets—Terraform updates live.
+          <p className="text-sm text-zinc-400 leading-relaxed">
+            Click nodes in the network diagram to toggle IGW/NAT/VPN routing or enable/disable subnets—Terraform updates live.
           </p>
         </div>
 

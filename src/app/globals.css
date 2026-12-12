@@ -3,27 +3,27 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
-/* Soft warm-stone sketch-board light theme */
+/* Soft warm-paper sketch-board light theme — crisp ink, zero glare */
 html.light {
   color-scheme: light;
-  --board-bg: #f4f3ef;
-  --board-dot: #d6d3c9;
-  --sketch-border: #292524;
-  --sketch-shadow: #292524;
-  --color-zinc-950: #f4f3ef;
-  --color-zinc-900: #fbfaf7;
-  --color-zinc-800: #dcd9cf;
-  --color-zinc-700: #c5c1b5;
-  --color-zinc-600: #959085;
-  --color-zinc-500: #706b61;
-  --color-zinc-400: #57534e;
-  --color-zinc-300: #44403c;
+  --board-bg: #f6f5f1;
+  --board-dot: #dcd9d0;
+  --sketch-border: #3b3733;
+  --sketch-shadow: rgba(41, 37, 36, 0.22);
+  --color-zinc-950: #f6f5f1;
+  --color-zinc-900: #ffffff;
+  --color-zinc-800: #e5e2da;
+  --color-zinc-700: #cbc6bc;
+  --color-zinc-600: #8f8a80;
+  --color-zinc-500: #6b665e;
+  --color-zinc-400: #524e47;
+  --color-zinc-300: #3d3934;
   --color-zinc-200: #292524;
-  --color-zinc-100: #1c1917;
+  --color-zinc-100: #181614;
   --color-emerald-300: #047857;
   --color-emerald-400: #059669;
   --color-emerald-500: #10b981;
@@ -37,27 +37,38 @@ html.light {
   --color-purple-400: #9333ea;
 }
 
-/* Dark drafting-board theme */
+/* Dark drafting-board theme — high-contrast slate with comfortable readability */
 html.dark {
   color-scheme: dark;
-  --board-bg: #0b0d11;
-  --board-dot: #232834;
-  --sketch-border: #475569;
-  --sketch-shadow: #020617;
+  --board-bg: #0d1017;
+  --board-dot: #242a38;
+  --sketch-border: #334155;
+  --sketch-shadow: rgba(2, 6, 23, 0.75);
+  --color-zinc-950: #0d1017;
+  --color-zinc-900: #151923;
+  --color-zinc-800: #252c3b;
+  --color-zinc-700: #364054;
+  --color-zinc-600: #64748b;
+  --color-zinc-500: #8896ab;
+  --color-zinc-400: #a6b2c5;
+  --color-zinc-300: #cbd5e1;
+  --color-zinc-200: #e2e8f0;
+  --color-zinc-100: #f8fafc;
 }
 
 body {
-  background-color: var(--board-bg, #0b0d11);
-  background-image: radial-gradient(var(--board-dot, #232834) 1px, transparent 1px);
+  background-color: var(--board-bg, #0d1017);
+  background-image: radial-gradient(var(--board-dot, #242a38) 1px, transparent 1px);
   background-size: 22px 22px;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Cartoonish / Excalidraw-style bold borders & offset sketch shadows */
+/* Refined sketch-board borders & crisp offset shadows */
 .rounded-xl.border,
 .rounded-2xl.border {
-  border-width: 2px;
+  border-width: 1.5px;
   border-color: var(--sketch-border);
-  box-shadow: 3px 3px 0px var(--sketch-shadow);
+  box-shadow: 2.5px 2.5px 0px var(--sketch-shadow);
 }
 
 button.rounded-lg.border,
@@ -94,33 +105,33 @@ button.rounded-lg.border:active {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(161, 161, 170, 0.25);
+  background: rgba(148, 163, 184, 0.25);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(161, 161, 170, 0.45);
+  background: rgba(148, 163, 184, 0.45);
 }
 
 /* React Flow controls theming */
 .react-flow__controls-button {
-  background: #18181b !important;
-  border-color: #27272a !important;
-  color: #e4e4e7 !important;
-  fill: #e4e4e7 !important;
+  background: #151923 !important;
+  border-color: #252c3b !important;
+  color: #f8fafc !important;
+  fill: #f8fafc !important;
 }
 
 .react-flow__controls-button:hover {
-  background: #27272a !important;
+  background: #252c3b !important;
 }
 
 html.light .react-flow__controls-button {
-  background: #faf9f6 !important;
-  border-color: #e2e0d8 !important;
-  color: #1c1917 !important;
-  fill: #1c1917 !important;
+  background: #ffffff !important;
+  border-color: #e5e2da !important;
+  color: #181614 !important;
+  fill: #181614 !important;
 }
 
 html.light .react-flow__controls-button:hover {
-  background: #f3f2ee !important;
+  background: #f6f5f1 !important;
 }

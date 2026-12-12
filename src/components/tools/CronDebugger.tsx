@@ -44,10 +44,10 @@ WantedBy=timers.target`
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-zinc-100">
+          <h1 className="text-xl font-bold tracking-tight text-zinc-100">
             Cron &amp; systemd Timer Debugger
           </h1>
-          <p className="text-xs text-zinc-400">
+          <p className="text-sm text-zinc-400 leading-relaxed">
             Validate 5-field cron expressions, preview the next 10 UTC &amp; local runs, and convert to systemd{" "}
             <code className="text-emerald-400">OnCalendar</code>.
           </p>

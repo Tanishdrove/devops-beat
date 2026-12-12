@@ -358,10 +358,10 @@ export function CicdStudio() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-zinc-100">
+          <h1 className="text-xl font-bold tracking-tight text-zinc-100">
             CI/CD Pipeline Converter &amp; DAG Visualizer
           </h1>
-          <p className="text-xs text-zinc-400">
+          <p className="text-sm text-zinc-400 leading-relaxed">
             Convert between GitHub Actions, GitLab CI, Bitbucket Pipelines, Azure DevOps, and Jenkinsfile, and spot critical-path bottlenecks.
           </p>
         </div>
