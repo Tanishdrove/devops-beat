@@ -20,8 +20,10 @@ import {
   Circle,
   Code2,
   Diamond,
+  Download,
   ImageDown,
   Plus,
+  Upload,
   Search,
   Square,
   SquareDashed,
@@ -29,7 +31,10 @@ import {
   Type,
 } from "lucide-react";
 import {
+  exportInfraToDrawioXml,
+  exportInfraToJson,
   exportInfraToMermaid,
+  parseInfraFromJson,
   INFRA_PALETTE,
   INFRA_TEMPLATES,
   type CloudVendor,
@@ -38,7 +43,11 @@ import {
   type InfraNodeKind,
   type InfraPaletteItem,
 } from "@/lib/tools/infraDiagram";
-import { exportElementAsPng } from "@/lib/exportImage";
+import {
+  downloadTextFile,
+  exportElementAsPng,
+  exportElementAsSvg,
+} from "@/lib/exportImage";
 import { CodeEditor } from "@/components/CodeEditor";
 import { CloudServiceIcon } from "@/components/tools/CloudIcons";
 import { cn } from "@/lib/utils";
@@ -330,6 +339,8 @@ export function InfraDiagramBuilder() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [showMermaid, setShowMermaid] = useState(false);
+  const [showExport, setShowExport] = useState(false);
+  const importRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const nextIdRef = useRef(200);
 
@@ -410,6 +421,43 @@ export function InfraDiagramBuilder() {
     () => exportInfraToMermaid(currentItems.nodeItems, currentItems.edgeItems),
     [currentItems]
   );
+
+  const runExport = (kind: "png" | "svg" | "drawio" | "json" | "mermaid") => {
+    setShowExport(false);
+    const { nodeItems, edgeItems } = currentItems;
+    if (kind === "png" && canvasRef.current) {
+      void exportElementAsPng(canvasRef.current, "cloud-infra-diagram.png");
+    } else if (kind === "svg" && canvasRef.current) {
+      void exportElementAsSvg(canvasRef.current, "cloud-infra-diagram.svg");
+    } else if (kind === "drawio") {
+      downloadTextFile(
+        exportInfraToDrawioXml(nodeItems, edgeItems),
+        "cloud-infra-diagram.drawio",
+        "application/xml"
+      );
+    } else if (kind === "json") {
+      downloadTextFile(
+        exportInfraToJson(nodeItems, edgeItems),
+        "cloud-infra-diagram.json",
+        "application/json"
+      );
+    } else if (kind === "mermaid") {
+      downloadTextFile(mermaidCode, "cloud-infra-diagram.mmd");
+    }
+  };
+
+  const importJson = async (file: File | undefined) => {
+    if (!file) return;
+    const parsed = parseInfraFromJson(await file.text());
+    if (!parsed) {
+      window.alert("Invalid diagram JSON file.");
+      return;
+    }
+    setNodes(parsed.nodes.map((n) => toFlowNode(n, false)));
+    setEdges(parsed.edges.map(toFlowEdge));
+    setSelectedId(null);
+    setSelectedEdgeId(null);
+  };
 
   const onConnect = useCallback(
     (connection: Connection) =>
@@ -730,17 +778,57 @@ export function InfraDiagramBuilder() {
                 <Code2 className="w-3 h-3" />
                 {showMermaid ? "Hide Mermaid" : "Mermaid"}
               </button>
+              <input
+                ref={importRef}
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={(e) => {
+                  void importJson(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
               <button
                 type="button"
-                onClick={() =>
-                  canvasRef.current &&
-                  exportElementAsPng(canvasRef.current, "cloud-infra-diagram.png")
-                }
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-emerald-300 cursor-pointer"
+                onClick={() => importRef.current?.click()}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-200 cursor-pointer"
               >
-                <ImageDown className="w-3 h-3" />
-                Export PNG
+                <Upload className="w-3 h-3" />
+                Import
               </button>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowExport((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-emerald-300 cursor-pointer"
+                >
+                  <Download className="w-3 h-3" />
+                  Export
+                </button>
+                {showExport && (
+                  <div className="absolute right-0 top-full mt-1 z-50 w-52 rounded-lg border border-zinc-700 bg-zinc-900 p-1 shadow-xl">
+                    {(
+                      [
+                        ["png", "PNG image (2x)"],
+                        ["svg", "SVG vector"],
+                        ["drawio", "draw.io (.drawio)"],
+                        ["json", "JSON (re-importable)"],
+                        ["mermaid", "Mermaid (.mmd)"],
+                      ] as const
+                    ).map(([k, label]) => (
+                      <button
+                        key={k}
+                        type="button"
+                        onClick={() => runExport(k)}
+                        className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded text-left text-[11px] text-zinc-200 hover:bg-zinc-800 cursor-pointer"
+                      >
+                        <ImageDown className="w-3 h-3 text-emerald-400" />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
