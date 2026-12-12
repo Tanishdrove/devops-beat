@@ -1,7 +1,7 @@
 "use client";
 
-import React, { Suspense, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import React, { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Navbar, type ToolId } from "@/components/Navbar";
 import { SecretSharer } from "@/components/tools/SecretSharer";
 import { CicdStudio } from "@/components/tools/CicdStudio";
@@ -23,17 +23,18 @@ const VALID_TOOLS = new Set<ToolId>([
 ]);
 
 function WorkbenchContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const urlTool = searchParams.get("tool") as ToolId | null;
-  const activeTool: ToolId =
-    urlTool && VALID_TOOLS.has(urlTool) ? urlTool : "secrets";
+  const initialParam = searchParams.get("tool") as ToolId | null;
+  const [activeTool, setActiveTool] = useState<ToolId>(
+    initialParam && VALID_TOOLS.has(initialParam) ? initialParam : "secrets"
+  );
 
   const handleSelectTool = (tool: ToolId) => {
-    router.replace(`/?tool=${tool}`, { scroll: false });
+    setActiveTool(tool);
+    window.history.replaceState(null, "", `/?tool=${tool}`);
   };
 
-  // Keyboard shortcuts: Alt+1..4 to switch tools quickly
+  // Keyboard shortcuts: Alt+1..7 to switch tools instantly
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey) return;
@@ -48,12 +49,13 @@ function WorkbenchContent() {
       };
       if (map[e.key]) {
         e.preventDefault();
-        handleSelectTool(map[e.key]);
+        setActiveTool(map[e.key]);
+        window.history.replaceState(null, "", `/?tool=${map[e.key]}`);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  });
+  }, []);
 
   return (
     <div className="min-h-screen flex flex-col bg-transparent text-zinc-100">
@@ -89,7 +91,7 @@ export default function HomePage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center text-sm">
+        <div className="min-h-screen bg-transparent text-zinc-400 flex items-center justify-center text-sm">
           Loading DevOps Beat...
         </div>
       }
