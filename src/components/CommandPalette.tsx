@@ -17,6 +17,7 @@ import {
   Gauge,
   ServerCog,
   Regex,
+  Workflow,
   SunMoon,
 } from "lucide-react";
 import type { ToolId } from "@/components/Navbar";
@@ -130,6 +131,13 @@ const COMMANDS: {
     hint: "Test patterns on Nginx & K8s logs",
     tool: "regexlog",
     icon: Regex,
+  },
+  {
+    id: "infradiagram",
+    label: "Cloud Infra Diagram Builder",
+    hint: "AWS, Azure, GCP canvas + PNG/Mermaid",
+    tool: "infradiagram",
+    icon: Workflow,
   },
   {
     id: "theme",

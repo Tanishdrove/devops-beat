@@ -4,7 +4,7 @@
 
 **Live Website:** [https://devops-beat.vercel.app](https://devops-beat.vercel.app)
 
-A unified, privacy-first **13-in-1 DevOps Workbench** built with Next.js, Tailwind CSS, Web Crypto API, and React Flow.
+A unified, privacy-first **14-in-1 DevOps Workbench** built with Next.js, Tailwind CSS, Web Crypto API, and React Flow.
 
 ## Tools Included
 
@@ -50,6 +50,9 @@ A unified, privacy-first **13-in-1 DevOps Workbench** built with Next.js, Tailwi
 
 13. **DevOps Log & Regex Tester**
     - Tests regexes & named capture groups against Nginx, Kubernetes, IPv4, and SemVer logs 100% locally.
+
+14. **Cloud Infra Diagram Builder**
+    - Interactive architecture canvas with AWS, Azure, GCP, and K8s service icons, starter templates, PNG export, and Mermaid (`flowchart LR`) export.
 
 ## Run Locally
 

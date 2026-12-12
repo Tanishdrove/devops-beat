@@ -16,6 +16,7 @@ import { IamRbacAnalyzer } from "@/components/tools/IamRbacAnalyzer";
 import { SloCalculator } from "@/components/tools/SloCalculator";
 import { ConfigGenerator } from "@/components/tools/ConfigGenerator";
 import { RegexLogTester } from "@/components/tools/RegexLogTester";
+import { InfraDiagramBuilder } from "@/components/tools/InfraDiagramBuilder";
 import { HomeOverview } from "@/components/HomeOverview";
 import { CommandPalette } from "@/components/CommandPalette";
 
@@ -34,6 +35,7 @@ const VALID_TOOLS = new Set<ToolId>([
   "slo",
   "configgen",
   "regexlog",
+  "infradiagram",
 ]);
 
 function WorkbenchContent() {
@@ -102,6 +104,7 @@ function WorkbenchContent() {
         {activeTool === "slo" && <SloCalculator />}
         {activeTool === "configgen" && <ConfigGenerator />}
         {activeTool === "regexlog" && <RegexLogTester />}
+        {activeTool === "infradiagram" && <InfraDiagramBuilder />}
       </main>
 
       <footer className="border-t border-zinc-900 py-4 px-4 sm:px-6 text-center text-[11px] text-zinc-500">
