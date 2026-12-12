@@ -219,6 +219,52 @@ export function analyzeDockerfile(input: string): DockerfileAnalysisResult {
         });
       }
     }
+
+    // Validate JSON exec-form syntax for CMD/ENTRYPOINT/RUN/VOLUME/SHELL/COPY/ADD
+    if (
+      ["CMD", "ENTRYPOINT", "RUN", "VOLUME", "SHELL", "COPY", "ADD"].includes(
+        inst.instruction
+      ) &&
+      inst.args.startsWith("[")
+    ) {
+      let validJsonArray = false;
+      try {
+        const parsed = JSON.parse(inst.args);
+        validJsonArray =
+          Array.isArray(parsed) && parsed.every((x) => typeof x === "string");
+      } catch {
+        validJsonArray = false;
+      }
+      if (!validJsonArray) {
+        findings.push({
+          id: `invalid-exec-json-${inst.line}`,
+          line: inst.line,
+          severity: "critical",
+          category: "Syntax & Typos",
+          title: `Invalid JSON exec-form syntax in ${inst.instruction}`,
+          description: `Exec-form \`${inst.instruction} [...]\` requires a valid JSON array with double quotes and a closing \`]\`.`,
+          suggestion: `Check brackets and double quotes, e.g. \`${inst.instruction} ["npm", "start"]\`.`,
+        });
+      }
+    }
+
+    if (inst.instruction === "EXPOSE") {
+      for (const token of inst.args.split(/\s+/)) {
+        const portStr = token.replace(/\/(tcp|udp)$/i, "");
+        const portNum = Number(portStr);
+        if (!Number.isInteger(portNum) || portNum < 1 || portNum > 65535) {
+          findings.push({
+            id: `invalid-port-${inst.line}-${token}`,
+            line: inst.line,
+            severity: "critical",
+            category: "Syntax & Typos",
+            title: `Invalid EXPOSE port: "${token}"`,
+            description: "Ports must be integers between 1 and 65535 (optionally `/tcp` or `/udp`).",
+            suggestion: "Use a valid port like `EXPOSE 3000` or `EXPOSE 8080/tcp`.",
+          });
+        }
+      }
+    }
   }
 
   // 1. Check FROM tags (:latest or untagged)

@@ -53,6 +53,17 @@ CMD ["node", "index.js"]`;
     expect(res.findings.some((f) => f.title.includes("should be UPPERCASE"))).toBe(true);
     expect(res.findings.some((f) => f.title.includes("Multiple CMD"))).toBe(true);
   });
+
+  it("catches unclosed brackets and invalid JSON exec-form in CMD/ENTRYPOINT", () => {
+    const broken = `FROM node:20-alpine\nEXPOSE 99999\nCMD ["npm", "start"`;
+    const res = analyzeDockerfile(broken);
+    expect(
+      res.findings.some((f) => f.title.includes("Invalid JSON exec-form syntax"))
+    ).toBe(true);
+    expect(
+      res.findings.some((f) => f.title.includes("Invalid EXPOSE port"))
+    ).toBe(true);
+  });
 });
 
 describe("Kubernetes / Helm Linter", () => {
