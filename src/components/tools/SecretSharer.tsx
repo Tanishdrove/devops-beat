@@ -88,6 +88,7 @@ export function SecretSharer() {
   const [copied, setCopied] = useState(false);
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [copiedPassphrase, setCopiedPassphrase] = useState(false);
+  const [usedPassphrase, setUsedPassphrase] = useState(false);
 
   const generateRandomPassphrase = () => {
     const charset =
@@ -153,6 +154,7 @@ export function SecretSharer() {
       }
 
       const origin = window.location.origin;
+      setUsedPassphrase(Boolean(passphrase.trim()));
       setShareUrl(`${origin}/s/${data.id}#${urlKey}`);
       setPlaintext("");
       setPassphrase("");
@@ -264,6 +266,12 @@ export function SecretSharer() {
               </button>
             )}
           </div>
+
+          {usedPassphrase && (
+            <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+              Tip: Share the passphrase over a separate channel (e.g., SMS/Signal) rather than in the same message as the link.
+            </div>
+          )}
 
           {showQr && qrDataUrl && (
             <div className="inline-flex flex-col items-center gap-1.5 p-3 rounded-xl bg-white border border-zinc-800">

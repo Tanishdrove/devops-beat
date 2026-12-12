@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Info,
+  RotateCcw,
   ShieldAlert,
   Sparkles,
   XCircle,
@@ -66,6 +67,7 @@ spec:
 
 export function KubernetesLinter() {
   const [code, setCode] = useState(SAMPLES["Insecure Deployment"]);
+  const [previousCode, setPreviousCode] = useState<string | null>(null);
   const [filter, setFilter] = useState<Severity | "all">("all");
   const [profile, setProfile] = useState<PssProfile>("restricted");
 
@@ -103,12 +105,28 @@ export function KubernetesLinter() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setCode(autoFixKubernetesManifest(code))}
+            onClick={() => {
+              setPreviousCode(code);
+              setCode(autoFixKubernetesManifest(code));
+            }}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 text-emerald-300 font-medium transition-colors cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
             Apply Hardened Patch
           </button>
+          {previousCode !== null && (
+            <button
+              type="button"
+              onClick={() => {
+                setCode(previousCode);
+                setPreviousCode(null);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-300 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Undo
+            </button>
+          )}
           <select
             aria-label="Pod Security Standard profile"
             value={profile}

@@ -13,6 +13,16 @@ const PRESETS = [
   { label: "Monthly 1st", expr: "0 0 1 * *" },
 ];
 
+function formatRelative(target: Date): string {
+  const diffMin = Math.max(1, Math.round((target.getTime() - Date.now()) / 60_000));
+  if (diffMin < 60) return `in ${diffMin}m`;
+  const h = Math.floor(diffMin / 60);
+  const m = diffMin % 60;
+  if (h < 24) return m > 0 ? `in ${h}h ${m}m` : `in ${h}h`;
+  const d = Math.floor(h / 24);
+  return `in ${d}d ${h % 24}h`;
+}
+
 export function CronDebugger() {
   const [expr, setExpr] = useState("*/15 * * * 1-5");
 
@@ -110,7 +120,7 @@ WantedBy=timers.target`
                     </span>
                   </span>
                   <span className="text-emerald-300 text-[11px]">
-                    Local: {dt.toLocaleString()}
+                    Local: {dt.toLocaleString()} ({formatRelative(dt)})
                   </span>
                 </div>
               ))

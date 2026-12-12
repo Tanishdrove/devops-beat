@@ -36,6 +36,29 @@ function SecretViewContent() {
   const [copiedExport, setCopiedExport] = useState(false);
   const [remainingViews, setRemainingViews] = useState<number>(0);
   const [unlimited, setUnlimited] = useState<boolean>(false);
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
+  const [timeLeft, setTimeLeft] = useState<string>("");
+
+  useEffect(() => {
+    if (!expiresAt) return;
+    const update = () => {
+      const diffSec = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+      if (diffSec === 0) {
+        setTimeLeft("Expired");
+        return;
+      }
+      const d = Math.floor(diffSec / 86400);
+      const h = Math.floor((diffSec % 86400) / 3600);
+      const m = Math.floor((diffSec % 3600) / 60);
+      const s = diffSec % 60;
+      setTimeLeft(
+        d > 0 ? `${d}d ${h}h` : h > 0 ? `${h}h ${m}m` : `${m}m ${s}s`
+      );
+    };
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [expiresAt]);
 
   useEffect(() => {
     if (!id) return;
@@ -50,12 +73,14 @@ function SecretViewContent() {
           hasPassphrase?: boolean;
           format?: string;
           unlimited?: boolean;
+          expiresAt?: number;
         };
         if (!data.exists) {
           setStatus("burned");
         } else {
           setHasPassphrase(Boolean(data.hasPassphrase));
           setUnlimited(Boolean(data.unlimited));
+          if (data.expiresAt) setExpiresAt(data.expiresAt);
           if (data.format) setFormat(data.format);
           setStatus("ready");
         }
@@ -208,6 +233,11 @@ function SecretViewContent() {
                   )}
                   {hasPassphrase ? " A passphrase is required." : ""}
                 </p>
+                {timeLeft && (
+                  <p className="text-[11px] font-mono text-zinc-500">
+                    Expires in: <span className="text-zinc-300">{timeLeft}</span>
+                  </p>
+                )}
               </div>
               <button
                 type="button"

@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Info,
+  RotateCcw,
   ShieldAlert,
   Sparkles,
 } from "lucide-react";
@@ -46,11 +47,21 @@ CMD ["npm", "start"]`,
 
 export function DockerfileAnalyzer() {
   const [code, setCode] = useState(SAMPLES["Naive Node.js (Issues)"]);
+  const [previousCode, setPreviousCode] = useState<string | null>(null);
   const [filter, setFilter] = useState<Severity | "all">("all");
   const [showDockerignore, setShowDockerignore] = useState(false);
 
   const result = useMemo(() => analyzeDockerfile(code), [code]);
   const dockerignoreText = useMemo(() => suggestDockerignore(code), [code]);
+  const counts = useMemo(() => {
+    let critical = 0, warning = 0, info = 0;
+    for (const f of result.findings) {
+      if (f.severity === "critical") critical++;
+      else if (f.severity === "warning") warning++;
+      else info++;
+    }
+    return { critical, warning, info };
+  }, [result.findings]);
 
   const filteredFindings = useMemo(() => {
     if (filter === "all") return result.findings;
@@ -82,12 +93,28 @@ export function DockerfileAnalyzer() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setCode(autoFixDockerfile(code))}
+            onClick={() => {
+              setPreviousCode(code);
+              setCode(autoFixDockerfile(code));
+            }}
             className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 text-emerald-300 font-medium transition-colors cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
             Auto-Fix Issues
           </button>
+          {previousCode !== null && (
+            <button
+              type="button"
+              onClick={() => {
+                setCode(previousCode);
+                setPreviousCode(null);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-300 cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Undo
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowDockerignore((v) => !v)}
@@ -153,6 +180,14 @@ export function DockerfileAnalyzer() {
                   <span>
                     Healthcheck: {result.stats.hasHealthcheck ? "Yes" : "No"}
                   </span>
+                  {result.findings.length > 0 && (
+                    <>
+                      <span>•</span>
+                      <span className="text-rose-400">{counts.critical}C</span>
+                      <span className="text-amber-400">{counts.warning}W</span>
+                      <span className="text-sky-400">{counts.info}I</span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
