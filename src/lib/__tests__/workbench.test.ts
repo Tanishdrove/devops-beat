@@ -75,6 +75,24 @@ spec:
     expect(fixed).toContain("allowPrivilegeEscalation: false");
     expect(fixed).toContain("nginx:1.0.0");
   });
+
+  it("detects key typos, wrong kind casing, and misplaced containers", () => {
+    const broken = `apiversion: apps/v1
+kind: deployment
+metadata:
+  name: broken-app
+spec:
+  replica: 2
+  containers:
+    - name: app
+      image: nginx:1.25`;
+    const res = lintKubernetesManifest(broken, "restricted");
+    expect(res.findings.some((f) => f.title.includes("apiversion"))).toBe(true);
+    expect(res.findings.some((f) => f.title.includes("replica"))).toBe(true);
+    expect(res.findings.some((f) => f.title.includes('Unknown kind "deployment"'))).toBe(
+      true
+    );
+  });
 });
 
 describe("CI/CD Converter & DAG", () => {

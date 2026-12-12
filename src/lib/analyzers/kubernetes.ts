@@ -5,7 +5,7 @@ export interface K8sFinding {
   id: string;
   resource: string;
   severity: Severity;
-  category: "Security" | "Reliability" | "Deprecation" | "Resources";
+  category: "Security" | "Reliability" | "Deprecation" | "Resources" | "Schema & Typos";
   title: string;
   description: string;
   suggestion: string;
@@ -20,6 +20,81 @@ export interface K8sLintResult {
   grade: "A" | "B" | "C" | "D" | "F";
   parseError?: string;
   isHelmTemplate: boolean;
+}
+
+const KNOWN_KINDS = [
+  "Deployment",
+  "StatefulSet",
+  "DaemonSet",
+  "ReplicaSet",
+  "Pod",
+  "Service",
+  "Ingress",
+  "ConfigMap",
+  "Secret",
+  "Job",
+  "CronJob",
+  "ServiceAccount",
+  "Role",
+  "ClusterRole",
+  "RoleBinding",
+  "ClusterRoleBinding",
+  "HorizontalPodAutoscaler",
+  "PodDisruptionBudget",
+  "NetworkPolicy",
+  "PersistentVolumeClaim",
+  "Namespace",
+];
+
+const KEY_TYPO_SUGGESTIONS: Record<string, string> = {
+  apiversion: "apiVersion",
+  metdata: "metadata",
+  metadat: "metadata",
+  specc: "spec",
+  spce: "spec",
+  knd: "kind",
+  replica: "replicas",
+  container: "containers",
+  resource: "resources",
+  securitycontext: "securityContext",
+  livenessprobe: "livenessProbe",
+  readinessprobe: "readinessProbe",
+  volumemounts: "volumeMounts",
+  volumemount: "volumeMounts",
+  envfrom: "envFrom",
+  serviceaccountname: "serviceAccountName",
+  restartpolicy: "restartPolicy",
+  imagepullpolicy: "imagePullPolicy",
+  containerport: "containerPort",
+};
+
+function scanForKeyTypos(
+  obj: unknown,
+  resourceLabel: string,
+  findings: K8sFinding[],
+  depth = 0
+) {
+  if (!obj || typeof obj !== "object" || depth > 8) return;
+  if (Array.isArray(obj)) {
+    for (const item of obj) scanForKeyTypos(item, resourceLabel, findings, depth + 1);
+    return;
+  }
+  for (const [key, val] of Object.entries(obj as Record<string, unknown>)) {
+    const lower = key.toLowerCase();
+    const expected = KEY_TYPO_SUGGESTIONS[lower];
+    if (expected && key !== expected) {
+      findings.push({
+        id: `typo-${key}-${resourceLabel}`,
+        resource: resourceLabel,
+        severity: "critical",
+        category: "Schema & Typos",
+        title: `Possible key typo or wrong casing: "${key}"`,
+        description: `Kubernetes YAML is case-sensitive and ignores unknown keys like \`${key}\`.`,
+        suggestion: `Rename \`${key}\` to \`${expected}\`.`,
+      });
+    }
+    scanForKeyTypos(val, resourceLabel, findings, depth + 1);
+  }
 }
 
 const DEPRECATED_APIS: Record<string, string> = {
@@ -123,13 +198,94 @@ export function lintKubernetesManifest(
   const findings: K8sFinding[] = [];
 
   for (const rawDoc of docs) {
-    const doc = rawDoc as K8sDoc;
+    const doc = rawDoc as K8sDoc & Record<string, unknown>;
     const kind = doc.kind || "Unknown";
     const apiVersion = doc.apiVersion || "unknown";
     const name = doc.metadata?.name || "unnamed";
     const resourceLabel = `${kind}/${name}`;
 
     resources.push({ kind, name, apiVersion });
+
+    // 0. Schema & typo checks
+    scanForKeyTypos(doc, resourceLabel, findings);
+
+    if (!doc.apiVersion) {
+      findings.push({
+        id: `missing-apiversion-${resourceLabel}`,
+        resource: resourceLabel,
+        severity: "critical",
+        category: "Schema & Typos",
+        title: "Missing required field: apiVersion",
+        description: "Every Kubernetes manifest requires `apiVersion`.",
+        suggestion: "Add `apiVersion: apps/v1` (for Deployments) or `apiVersion: v1`.",
+      });
+    }
+    if (!doc.kind) {
+      findings.push({
+        id: `missing-kind-${resourceLabel}`,
+        resource: resourceLabel,
+        severity: "critical",
+        category: "Schema & Typos",
+        title: "Missing required field: kind",
+        description: "Every Kubernetes manifest requires `kind`.",
+        suggestion: "Add `kind: Deployment` (or Service, ConfigMap, etc.).",
+      });
+    } else if (!KNOWN_KINDS.includes(kind)) {
+      const approx = KNOWN_KINDS.find(
+        (k) =>
+          k.toLowerCase() === kind.toLowerCase() ||
+          k.toLowerCase().startsWith(kind.toLowerCase().slice(0, 4))
+      );
+      if (approx) {
+        findings.push({
+          id: `kind-typo-${resourceLabel}`,
+          resource: resourceLabel,
+          severity: "critical",
+          category: "Schema & Typos",
+          title: `Unknown kind "${kind}" — did you mean "${approx}"?`,
+          description: `\`${kind}\` is not a standard Kubernetes resource kind.`,
+          suggestion: `Change \`kind: ${kind}\` to \`kind: ${approx}\`.`,
+        });
+      }
+    }
+
+    if (!doc.metadata?.name) {
+      findings.push({
+        id: `missing-name-${resourceLabel}`,
+        resource: resourceLabel,
+        severity: "warning",
+        category: "Schema & Typos",
+        title: "Missing metadata.name",
+        description: "Resources should define `metadata.name`.",
+        suggestion: "Add `metadata:\\n  name: my-app`.",
+      });
+    }
+
+    if (["Deployment", "StatefulSet", "DaemonSet"].includes(kind)) {
+      const rawSpec = doc.spec as Record<string, unknown> | undefined;
+      if (rawSpec && !rawSpec.selector && !isHelm) {
+        findings.push({
+          id: `missing-selector-${resourceLabel}`,
+          resource: resourceLabel,
+          severity: "warning",
+          category: "Schema & Typos",
+          title: `${kind} is missing spec.selector`,
+          description: `In \`apps/v1\`, \`${kind}\` requires \`spec.selector.matchLabels\` matching \`spec.template.metadata.labels\`.`,
+          suggestion: "Add `spec.selector.matchLabels`.",
+        });
+      }
+      if (rawSpec?.containers && !rawSpec?.template) {
+        findings.push({
+          id: `misplaced-containers-${resourceLabel}`,
+          resource: resourceLabel,
+          severity: "critical",
+          category: "Schema & Typos",
+          title: `spec.containers is in the wrong place for ${kind}`,
+          description: `For a \`${kind}\`, \`containers\` must be nested under \`spec.template.spec.containers\`, not \`spec.containers\`.`,
+          suggestion: "Move `containers` inside `spec.template.spec.containers`.",
+        });
+      }
+    }
 
     // 1. Deprecated APIs
     if (DEPRECATED_APIS[apiVersion]) {
