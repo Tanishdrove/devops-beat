@@ -10,10 +10,13 @@ import {
   type Node,
   type Edge,
 } from "@xyflow/react";
-import { Network, AlertCircle, Globe, Shield, Code2, List } from "lucide-react";
+import { Network, AlertCircle, Globe, Shield, Code2, List, Plus, Trash2, Wand2 } from "lucide-react";
 import {
   planVpcSubnets,
+  suggestNextFreeCidr,
+  validateCustomSubnet,
   type CloudProvider,
+  type CustomSubnetInput,
   type PlannedSubnet,
 } from "@/lib/tools/cidr";
 import { CodeEditor } from "@/components/CodeEditor";
@@ -260,6 +263,11 @@ export function CidrPlanner() {
   const [enableIgw, setEnableIgw] = useState(true);
   const [enableNat, setEnableNat] = useState(true);
   const [disabledSubnets, setDisabledSubnets] = useState<string[]>([]);
+  const [customSubnets, setCustomSubnets] = useState<CustomSubnetInput[]>([]);
+  const [customName, setCustomName] = useState("eks-pods");
+  const [customTier, setCustomTier] = useState<PlannedSubnet["tier"]>("Private");
+  const [customCidr, setCustomCidr] = useState("");
+  const [customError, setCustomError] = useState<string | null>(null);
   const [selectedSubnetName, setSelectedSubnetName] = useState<string | null>(
     null
   );
@@ -271,9 +279,56 @@ export function CidrPlanner() {
         enableIgw,
         enableNat,
         disabledSubnets,
+        customSubnets,
       }),
-    [vpcCidr, azCount, offset, cloud, enableIgw, enableNat, disabledSubnets]
+    [vpcCidr, azCount, offset, cloud, enableIgw, enableNat, disabledSubnets, customSubnets]
   );
+
+  const handleAutoPickCidr = () => {
+    const next = suggestNextFreeCidr(vpcCidr, plan.subnets, offset);
+    if (next) {
+      setCustomCidr(next);
+      setCustomError(null);
+    } else {
+      setCustomError("No free subnet slots left in this VPC CIDR.");
+    }
+  };
+
+  const handleAddCustomSubnet = (e: React.FormEvent) => {
+    e.preventDefault();
+    const candidateCidr =
+      customCidr.trim() || suggestNextFreeCidr(vpcCidr, plan.subnets, offset);
+    if (!candidateCidr) {
+      setCustomError("Enter a CIDR block or click Next Free.");
+      return;
+    }
+    const input: CustomSubnetInput = {
+      name: customName,
+      tier: customTier,
+      az: cloud === "aws" ? "az-a" : "region-primary",
+      cidr: candidateCidr,
+    };
+    const check = validateCustomSubnet(vpcCidr, input, plan.subnets, cloud);
+    if (check.error || !check.subnet) {
+      setCustomError(check.error || "Invalid custom subnet");
+      return;
+    }
+    setCustomSubnets((prev) => [...prev, input]);
+    setCustomCidr("");
+    setCustomError(null);
+    setSelectedSubnetName(check.subnet.name);
+  };
+
+  const handleRemoveCustomSubnet = (name: string) => {
+    setCustomSubnets((prev) =>
+      prev.filter(
+        (c) =>
+          (c.name.trim().toLowerCase().replace(/[^a-z0-9-_]+/g, "-") || "") !==
+          name
+      )
+    );
+    if (selectedSubnetName === name) setSelectedSubnetName(null);
+  };
 
   const disabledSet = useMemo(
     () => new Set(disabledSubnets),
@@ -424,6 +479,66 @@ export function CidrPlanner() {
             </span>
           </div>
         </div>
+
+        {/* Add Custom Subnet Bar */}
+        <form
+          onSubmit={handleAddCustomSubnet}
+          className="pt-2.5 border-t border-zinc-800/80 flex flex-wrap items-center gap-2"
+        >
+          <span className="text-[11px] font-medium text-zinc-300 mr-1">
+            Add Custom Subnet:
+          </span>
+          <input
+            type="text"
+            value={customName}
+            onChange={(e) => setCustomName(e.target.value)}
+            placeholder="Name (e.g. eks-pods)"
+            aria-label="Custom subnet name"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none w-36"
+          />
+          <select
+            aria-label="Custom subnet tier"
+            value={customTier}
+            onChange={(e) =>
+              setCustomTier(e.target.value as PlannedSubnet["tier"])
+            }
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none"
+          >
+            <option value="Public">Tier: Public</option>
+            <option value="Private">Tier: Private</option>
+            <option value="Database">Tier: Database</option>
+          </select>
+          <input
+            type="text"
+            value={customCidr}
+            onChange={(e) => {
+              setCustomCidr(e.target.value);
+              setCustomError(null);
+            }}
+            placeholder="CIDR (auto if blank)"
+            aria-label="Custom subnet CIDR"
+            className="px-2.5 py-1.5 text-xs font-mono rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none w-40"
+          />
+          <button
+            type="button"
+            onClick={handleAutoPickCidr}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-300 cursor-pointer"
+            title="Auto-fill next non-overlapping CIDR"
+          >
+            <Wand2 className="w-3.5 h-3.5 text-sky-400" />
+            Next Free
+          </button>
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-lg bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 text-emerald-300 font-medium cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Add
+          </button>
+          {customError && (
+            <span className="text-[11px] text-rose-400">{customError}</span>
+          )}
+        </form>
       </div>
 
       {plan.error ? (
@@ -467,20 +582,32 @@ export function CidrPlanner() {
                     Range: {selectedSubnet.range} • {selectedSubnet.usableIps.toLocaleString()} usable IPs
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => toggleSubnet(selectedSubnet.name)}
-                  className={cn(
-                    "px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors",
-                    disabledSet.has(selectedSubnet.name)
-                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                      : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                <div className="flex items-center gap-2">
+                  {selectedSubnet.isCustom && (
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveCustomSubnet(selectedSubnet.name)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-zinc-800 hover:bg-zinc-700 text-rose-300 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Remove
+                    </button>
                   )}
-                >
-                  {disabledSet.has(selectedSubnet.name)
-                    ? "Enable Subnet"
-                    : "Disable Subnet"}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleSubnet(selectedSubnet.name)}
+                    className={cn(
+                      "px-3 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors",
+                      disabledSet.has(selectedSubnet.name)
+                        ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                        : "bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                    )}
+                  >
+                    {disabledSet.has(selectedSubnet.name)
+                      ? "Enable Subnet"
+                      : "Disable Subnet"}
+                  </button>
+                </div>
               </div>
             )}
           </div>

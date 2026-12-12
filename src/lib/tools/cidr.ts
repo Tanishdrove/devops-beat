@@ -21,6 +21,14 @@ export interface PlannedSubnet {
   cidr: string;
   usableIps: number;
   range: string;
+  isCustom?: boolean;
+}
+
+export interface CustomSubnetInput {
+  name: string;
+  tier: "Public" | "Private" | "Database";
+  az: string;
+  cidr: string;
 }
 
 function ipToInt(ip: string): number {
@@ -105,6 +113,91 @@ export function parseCidr(input: string): CidrInfo {
   }
 }
 
+function cidrRangesOverlap(a: CidrInfo, b: CidrInfo): boolean {
+  const aStart = a.netInt;
+  const aEnd = (a.netInt + a.totalIps - 1) >>> 0;
+  const bStart = b.netInt;
+  const bEnd = (b.netInt + b.totalIps - 1) >>> 0;
+  return aStart <= bEnd && bStart <= aEnd;
+}
+
+function isInsideVpc(vpc: CidrInfo, sub: CidrInfo): boolean {
+  const vpcStart = vpc.netInt;
+  const vpcEnd = (vpc.netInt + vpc.totalIps - 1) >>> 0;
+  const subStart = sub.netInt;
+  const subEnd = (sub.netInt + sub.totalIps - 1) >>> 0;
+  return subStart >= vpcStart && subEnd <= vpcEnd;
+}
+
+export function validateCustomSubnet(
+  vpcCidr: string,
+  input: CustomSubnetInput,
+  existingSubnets: PlannedSubnet[],
+  cloud: CloudProvider = "aws"
+): { subnet?: PlannedSubnet; error?: string } {
+  const vpc = parseCidr(vpcCidr);
+  if (!vpc.valid) return { error: "Invalid VPC CIDR" };
+
+  const sub = parseCidr(input.cidr);
+  if (!sub.valid) return { error: sub.error || "Invalid subnet CIDR" };
+
+  if (!isInsideVpc(vpc, sub)) {
+    return { error: `${sub.cidr} is outside VPC ${vpc.cidr}` };
+  }
+
+  for (const ex of existingSubnets) {
+    const exInfo = parseCidr(ex.cidr);
+    if (exInfo.valid && cidrRangesOverlap(sub, exInfo)) {
+      return { error: `${sub.cidr} overlaps with ${ex.name} (${ex.cidr})` };
+    }
+  }
+
+  const reserved = cloud === "gcp" ? 4 : 5;
+  const cleanName =
+    input.name.trim().toLowerCase().replace(/[^a-z0-9-_]+/g, "-") ||
+    `custom-${existingSubnets.length + 1}`;
+
+  return {
+    subnet: {
+      name: cleanName,
+      tier: input.tier,
+      az: input.az || "custom",
+      cidr: sub.cidr,
+      usableIps: Math.max(0, sub.totalIps - reserved),
+      range: `${sub.firstUsable} – ${sub.lastUsable}`,
+      isCustom: true,
+    },
+  };
+}
+
+export function suggestNextFreeCidr(
+  vpcCidr: string,
+  existingSubnets: PlannedSubnet[],
+  subnetPrefixOffset = 4
+): string {
+  const vpc = parseCidr(vpcCidr);
+  if (!vpc.valid) return "";
+  const targetPrefix = Math.min(28, vpc.prefix + subnetPrefixOffset);
+  const slotCount = Math.pow(2, targetPrefix - vpc.prefix);
+  const slotSize = Math.pow(2, 32 - targetPrefix);
+  const existingInfos = existingSubnets
+    .map((s) => parseCidr(s.cidr))
+    .filter((i) => i.valid);
+
+  for (let i = 0; i < slotCount; i++) {
+    const candStart = (vpc.netInt + i * slotSize) >>> 0;
+    const candCidr = `${intToIp(candStart)}/${targetPrefix}`;
+    const candInfo = parseCidr(candCidr);
+    if (
+      candInfo.valid &&
+      !existingInfos.some((ex) => cidrRangesOverlap(candInfo, ex))
+    ) {
+      return candCidr;
+    }
+  }
+  return "";
+}
+
 export function planVpcSubnets(
   vpcCidr: string,
   azCount: 2 | 3 = 3,
@@ -114,6 +207,7 @@ export function planVpcSubnets(
     enableIgw?: boolean;
     enableNat?: boolean;
     disabledSubnets?: string[];
+    customSubnets?: CustomSubnetInput[];
   } = {}
 ): {
   info: CidrInfo;
@@ -126,6 +220,7 @@ export function planVpcSubnets(
   const enableIgw = options.enableIgw ?? true;
   const enableNat = options.enableNat ?? true;
   const disabledSet = new Set(options.disabledSubnets ?? []);
+  const customInputs = options.customSubnets ?? [];
   const reservedPerSubnet = cloud === "gcp" ? 4 : 5;
   const cloudNote =
     cloud === "aws"
@@ -195,6 +290,13 @@ export function planVpcSubnets(
         range: `${intToIp((subNetInt + 1) >>> 0)} – ${intToIp((subBcast - 1) >>> 0)}`,
       });
       slotIndex++;
+    }
+  }
+
+  for (const custom of customInputs) {
+    const validated = validateCustomSubnet(info.cidr, custom, subnets, cloud);
+    if (validated.subnet) {
+      subnets.push(validated.subnet);
     }
   }
 

@@ -3,7 +3,11 @@ import { analyzeDockerfile, autoFixDockerfile } from "@/lib/analyzers/dockerfile
 import { lintKubernetesManifest } from "@/lib/analyzers/kubernetes";
 import { parsePipeline, serializePipeline } from "@/lib/cicd/converter";
 import { analyzeCron } from "@/lib/tools/cron";
-import { planVpcSubnets } from "@/lib/tools/cidr";
+import {
+  planVpcSubnets,
+  suggestNextFreeCidr,
+  validateCustomSubnet,
+} from "@/lib/tools/cidr";
 
 describe("Dockerfile Analyzer", () => {
   it("flags :latest, root user, and cache-busting COPY . .", () => {
@@ -116,5 +120,27 @@ describe("VPC CIDR Planner", () => {
     expect(plan.error).toBeUndefined();
     expect(plan.subnets).toHaveLength(3);
     expect(plan.subnets[0].usableIps).toBe(4092);
+  });
+
+  it("validates custom subnets against overlaps and suggests next free CIDR", () => {
+    const plan = planVpcSubnets("10.0.0.0/16", 3, 4, "aws");
+    const next = suggestNextFreeCidr("10.0.0.0/16", plan.subnets, 4);
+    expect(next).toBe("10.0.144.0/20");
+
+    const overlap = validateCustomSubnet(
+      "10.0.0.0/16",
+      { name: "bad", tier: "Private", az: "az-a", cidr: "10.0.0.0/24" },
+      plan.subnets,
+      "aws"
+    );
+    expect(overlap.error).toContain("overlaps");
+
+    const valid = validateCustomSubnet(
+      "10.0.0.0/16",
+      { name: "eks-pods", tier: "Private", az: "az-a", cidr: next },
+      plan.subnets,
+      "aws"
+    );
+    expect(valid.subnet?.cidr).toBe("10.0.144.0/20");
   });
 });
