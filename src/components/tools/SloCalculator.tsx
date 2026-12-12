@@ -10,10 +10,16 @@ const PRESETS = [99.0, 99.5, 99.9, 99.95, 99.99];
 export function SloCalculator() {
   const [slo, setSlo] = useState(99.9);
   const [serviceName, setServiceName] = useState("api-gateway");
+  const [monthlyRequests, setMonthlyRequests] = useState(10_000_000);
 
   const budget = useMemo(
-    () => calculateSloBudget(slo, serviceName || "api-gateway"),
-    [slo, serviceName]
+    () =>
+      calculateSloBudget(
+        slo,
+        serviceName || "api-gateway",
+        monthlyRequests
+      ),
+    [slo, serviceName, monthlyRequests]
   );
 
   return (
@@ -62,17 +68,34 @@ export function SloCalculator() {
             type="text"
             value={serviceName}
             onChange={(e) => setServiceName(e.target.value)}
-            className="w-44 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 font-mono text-xs text-zinc-100"
+            className="w-40 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 font-mono text-xs text-zinc-100"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <label className="text-xs text-zinc-300">Monthly Requests:</label>
+          <input
+            type="number"
+            min="0"
+            step="100000"
+            value={monthlyRequests}
+            onChange={(e) =>
+              setMonthlyRequests(Math.max(0, Number(e.target.value) || 0))
+            }
+            className="w-36 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 font-mono text-xs text-zinc-100"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         {[
           { label: "Daily Budget", val: budget.dailyDowntime },
           { label: "Weekly Budget", val: budget.weeklyDowntime },
           { label: "30-Day Budget", val: budget.monthlyDowntime },
           { label: "Annual Budget", val: budget.yearlyDowntime },
+          {
+            label: "Allowed Errors / mo",
+            val: budget.allowedMonthlyErrors.toLocaleString(),
+          },
         ].map((card) => (
           <div
             key={card.label}

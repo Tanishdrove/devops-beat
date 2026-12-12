@@ -1,9 +1,11 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, ShieldAlert, Sparkles } from "lucide-react";
+import * as yaml from "js-yaml";
+import { AlertTriangle, CheckCircle2, ShieldAlert, Sparkles, Wand2 } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
 import { analyzeIamOrRbac } from "@/lib/analyzers/iamRbac";
+import { cn } from "@/lib/utils";
 
 const SAMPLES: Record<string, string> = {
   "AWS IAM (Overly Broad)": `{
@@ -29,7 +31,27 @@ rules:
 
 export function IamRbacAnalyzer() {
   const [code, setCode] = useState(SAMPLES["AWS IAM (Overly Broad)"]);
+  const [filter, setFilter] = useState<"all" | "critical" | "warning">("all");
   const result = useMemo(() => analyzeIamOrRbac(code), [code]);
+
+  const filteredFindings = useMemo(() => {
+    if (filter === "all") return result.findings;
+    return result.findings.filter((f) => f.severity === filter);
+  }, [result.findings, filter]);
+
+  const handleFormat = () => {
+    const trimmed = code.trim();
+    if (!trimmed) return;
+    try {
+      if (trimmed.startsWith("{")) {
+        setCode(JSON.stringify(JSON.parse(trimmed), null, 2));
+      } else {
+        setCode(yaml.dump(yaml.load(trimmed), { lineWidth: 100 }));
+      }
+    } catch {
+      // ignore if invalid syntax
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -44,6 +66,15 @@ export function IamRbacAnalyzer() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleFormat}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-300 cursor-pointer"
+            title="Pretty-format JSON or YAML"
+          >
+            <Wand2 className="w-3.5 h-3.5 text-emerald-400" />
+            Format
+          </button>
           <span className="text-xs text-zinc-500">Sample:</span>
           {Object.keys(SAMPLES).map((name) => (
             <button
@@ -73,7 +104,7 @@ export function IamRbacAnalyzer() {
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-zinc-200 uppercase tracking-wide">
                   {result.kind === "aws-iam"
                     ? "AWS IAM Policy"
@@ -81,19 +112,33 @@ export function IamRbacAnalyzer() {
                     ? "Kubernetes RBAC"
                     : "Policy"}
                 </span>
-                <span className="text-xs text-zinc-400">
-                  {result.findings.length} risk(s) found
-                </span>
+                <div className="flex items-center gap-1">
+                  {(["all", "critical", "warning"] as const).map((sev) => (
+                    <button
+                      key={sev}
+                      type="button"
+                      onClick={() => setFilter(sev)}
+                      className={cn(
+                        "px-2 py-0.5 rounded text-[11px] font-medium capitalize cursor-pointer",
+                        filter === sev
+                          ? "bg-zinc-700 text-white"
+                          : "text-zinc-400 hover:bg-zinc-800"
+                      )}
+                    >
+                      {sev}
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              {result.findings.length === 0 ? (
+              {filteredFindings.length === 0 ? (
                 <div className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 p-4 flex items-center gap-2 text-xs text-emerald-300">
                   <CheckCircle2 className="w-4 h-4 shrink-0" />
                   <span>No wildcard or privilege-escalation issues detected.</span>
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  {result.findings.map((f, i) => (
+                  {filteredFindings.map((f, i) => (
                     <div
                       key={i}
                       className="rounded-lg border border-zinc-800 bg-zinc-950/70 p-3 space-y-1.5"

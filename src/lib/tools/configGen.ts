@@ -4,6 +4,8 @@ export interface NginxOptions {
   enableTls: boolean;
   enableWebSockets: boolean;
   enableSecurityHeaders: boolean;
+  enableGzip?: boolean;
+  maxBodyMb?: number;
   rateLimitRps: number;
 }
 
@@ -13,6 +15,7 @@ export interface SystemdOptions {
   user: string;
   workingDir: string;
   execStart: string;
+  envFile?: string;
   hardened: boolean;
 }
 
@@ -58,11 +61,19 @@ export function generateNginxConfig(opts: NginxOptions): string {
     ssl_certificate_key /etc/letsencrypt/live/${domain}/privkey.pem;`
     : `    listen 80;`;
 
+  const gzipBlock = opts.enableGzip
+    ? `    gzip on;\n    gzip_types text/plain text/css application/json application/javascript;\n`
+    : "";
+  const bodySizeLine =
+    opts.maxBodyMb && opts.maxBodyMb > 0
+      ? `    client_max_body_size ${opts.maxBodyMb}M;\n`
+      : "";
+
   return `${rateZone}${tlsRedirect}server {
 ${listenBlock}
     server_name ${domain};
 
-${headersBlock}    location / {
+${bodySizeLine}${gzipBlock}${headersBlock}    location / {
 ${rateDirective}        proxy_pass http://127.0.0.1:${port};
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
@@ -83,6 +94,10 @@ ProtectHome=true
 ReadWritePaths=${opts.workingDir || "/opt/app"}`
     : "";
 
+  const envFileLine = opts.envFile?.trim()
+    ? `\nEnvironmentFile=${opts.envFile.trim()}`
+    : "";
+
   return `[Unit]
 Description=${opts.description || "Production Service"}
 After=network-online.target
@@ -91,7 +106,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 User=${opts.user || "app"}
-WorkingDirectory=${opts.workingDir || "/opt/app"}
+WorkingDirectory=${opts.workingDir || "/opt/app"}${envFileLine}
 ExecStart=${opts.execStart || "/usr/bin/node server.js"}
 Restart=on-failure
 RestartSec=5

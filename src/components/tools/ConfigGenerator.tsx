@@ -18,6 +18,8 @@ export function ConfigGenerator() {
   const [enableTls, setEnableTls] = useState(true);
   const [enableWebSockets, setEnableWebSockets] = useState(true);
   const [enableSecurityHeaders, setEnableSecurityHeaders] = useState(true);
+  const [enableGzip, setEnableGzip] = useState(true);
+  const [maxBodyMb, setMaxBodyMb] = useState(10);
   const [rateLimitRps, setRateLimitRps] = useState(20);
 
   // systemd state
@@ -26,6 +28,7 @@ export function ConfigGenerator() {
   const [user, setUser] = useState("app");
   const [workingDir, setWorkingDir] = useState("/opt/devops-api");
   const [execStart, setExecStart] = useState("/usr/bin/node server.js");
+  const [envFile, setEnvFile] = useState("/opt/devops-api/.env");
   const [hardened, setHardened] = useState(true);
 
   const output = useMemo(() => {
@@ -36,6 +39,8 @@ export function ConfigGenerator() {
         enableTls,
         enableWebSockets,
         enableSecurityHeaders,
+        enableGzip,
+        maxBodyMb,
         rateLimitRps,
       });
     }
@@ -45,6 +50,7 @@ export function ConfigGenerator() {
       user,
       workingDir,
       execStart,
+      envFile,
       hardened,
     });
   }, [
@@ -54,12 +60,15 @@ export function ConfigGenerator() {
     enableTls,
     enableWebSockets,
     enableSecurityHeaders,
+    enableGzip,
+    maxBodyMb,
     rateLimitRps,
     serviceName,
     description,
     user,
     workingDir,
     execStart,
+    envFile,
     hardened,
   ]);
 
@@ -120,7 +129,24 @@ export function ConfigGenerator() {
                   onChange={(e) => setDomain(e.target.value)}
                   className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
                 />
+                <div>
+                  <label className="block text-zinc-400 mb-1">Max Body (MB)</label>
+                  <input
+                    type="number"
+                    value={maxBodyMb}
+                    onChange={(e) => setMaxBodyMb(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                  />
+                </div>
               </div>
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={enableGzip}
+                  onChange={(e) => setEnableGzip(e.target.checked)}
+                />
+                Enable Gzip Compression
+              </label>
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-zinc-400 mb-1">Upstream Port</label>
@@ -130,7 +156,24 @@ export function ConfigGenerator() {
                     onChange={(e) => setUpstreamPort(Number(e.target.value) || 3000)}
                     className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
                   />
+                  <div>
+                  <label className="block text-zinc-400 mb-1">Max Body (MB)</label>
+                  <input
+                    type="number"
+                    value={maxBodyMb}
+                    onChange={(e) => setMaxBodyMb(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                  />
                 </div>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={enableGzip}
+                  onChange={(e) => setEnableGzip(e.target.checked)}
+                />
+                Enable Gzip Compression
+              </label>
                 <div>
                   <label className="block text-zinc-400 mb-1">Rate Limit (req/s)</label>
                   <input
@@ -139,7 +182,51 @@ export function ConfigGenerator() {
                     onChange={(e) => setRateLimitRps(Math.max(0, Number(e.target.value) || 0))}
                     className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
                   />
+                  <div>
+                  <label className="block text-zinc-400 mb-1">Max Body (MB)</label>
+                  <input
+                    type="number"
+                    value={maxBodyMb}
+                    onChange={(e) => setMaxBodyMb(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                  />
                 </div>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={enableGzip}
+                  onChange={(e) => setEnableGzip(e.target.checked)}
+                />
+                Enable Gzip Compression
+              </label>
+                <div>
+                  <label className="block text-zinc-400 mb-1">Max Body (MB)</label>
+                  <input
+                    type="number"
+                    value={maxBodyMb}
+                    onChange={(e) => setMaxBodyMb(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={enableGzip}
+                  onChange={(e) => setEnableGzip(e.target.checked)}
+                />
+                Enable Gzip Compression
+              </label>
+              <div>
+                <label className="block text-zinc-400 mb-1">EnvironmentFile (optional)</label>
+                <input
+                  type="text"
+                  value={envFile}
+                  onChange={(e) => setEnvFile(e.target.value)}
+                  placeholder="/opt/app/.env"
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                />
               </div>
               <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
                 <input
@@ -149,6 +236,16 @@ export function ConfigGenerator() {
                 />
                 HTTPS + HTTP→HTTPS Redirect
               </label>
+              <div>
+                <label className="block text-zinc-400 mb-1">EnvironmentFile (optional)</label>
+                <input
+                  type="text"
+                  value={envFile}
+                  onChange={(e) => setEnvFile(e.target.value)}
+                  placeholder="/opt/app/.env"
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                />
+              </div>
               <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
                 <input
                   type="checkbox"
@@ -157,6 +254,16 @@ export function ConfigGenerator() {
                 />
                 WebSocket Upgrade Headers
               </label>
+              <div>
+                <label className="block text-zinc-400 mb-1">EnvironmentFile (optional)</label>
+                <input
+                  type="text"
+                  value={envFile}
+                  onChange={(e) => setEnvFile(e.target.value)}
+                  placeholder="/opt/app/.env"
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                />
+              </div>
               <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
                 <input
                   type="checkbox"
@@ -176,7 +283,24 @@ export function ConfigGenerator() {
                   onChange={(e) => setServiceName(e.target.value)}
                   className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
                 />
+                <div>
+                  <label className="block text-zinc-400 mb-1">Max Body (MB)</label>
+                  <input
+                    type="number"
+                    value={maxBodyMb}
+                    onChange={(e) => setMaxBodyMb(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                  />
+                </div>
               </div>
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={enableGzip}
+                  onChange={(e) => setEnableGzip(e.target.checked)}
+                />
+                Enable Gzip Compression
+              </label>
               <div>
                 <label className="block text-zinc-400 mb-1">Description</label>
                 <input
@@ -185,7 +309,24 @@ export function ConfigGenerator() {
                   onChange={(e) => setDescription(e.target.value)}
                   className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-zinc-100"
                 />
+                <div>
+                  <label className="block text-zinc-400 mb-1">Max Body (MB)</label>
+                  <input
+                    type="number"
+                    value={maxBodyMb}
+                    onChange={(e) => setMaxBodyMb(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                  />
+                </div>
               </div>
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={enableGzip}
+                  onChange={(e) => setEnableGzip(e.target.checked)}
+                />
+                Enable Gzip Compression
+              </label>
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <label className="block text-zinc-400 mb-1">User</label>
@@ -195,7 +336,24 @@ export function ConfigGenerator() {
                     onChange={(e) => setUser(e.target.value)}
                     className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
                   />
+                  <div>
+                  <label className="block text-zinc-400 mb-1">Max Body (MB)</label>
+                  <input
+                    type="number"
+                    value={maxBodyMb}
+                    onChange={(e) => setMaxBodyMb(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                  />
                 </div>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={enableGzip}
+                  onChange={(e) => setEnableGzip(e.target.checked)}
+                />
+                Enable Gzip Compression
+              </label>
                 <div>
                   <label className="block text-zinc-400 mb-1">WorkingDir</label>
                   <input
@@ -204,14 +362,75 @@ export function ConfigGenerator() {
                     onChange={(e) => setWorkingDir(e.target.value)}
                     className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
                   />
+                  <div>
+                  <label className="block text-zinc-400 mb-1">Max Body (MB)</label>
+                  <input
+                    type="number"
+                    value={maxBodyMb}
+                    onChange={(e) => setMaxBodyMb(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                  />
                 </div>
               </div>
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={enableGzip}
+                  onChange={(e) => setEnableGzip(e.target.checked)}
+                />
+                Enable Gzip Compression
+              </label>
+                <div>
+                  <label className="block text-zinc-400 mb-1">Max Body (MB)</label>
+                  <input
+                    type="number"
+                    value={maxBodyMb}
+                    onChange={(e) => setMaxBodyMb(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={enableGzip}
+                  onChange={(e) => setEnableGzip(e.target.checked)}
+                />
+                Enable Gzip Compression
+              </label>
               <div>
                 <label className="block text-zinc-400 mb-1">ExecStart</label>
                 <input
                   type="text"
                   value={execStart}
                   onChange={(e) => setExecStart(e.target.value)}
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                />
+                <div>
+                  <label className="block text-zinc-400 mb-1">Max Body (MB)</label>
+                  <input
+                    type="number"
+                    value={maxBodyMb}
+                    onChange={(e) => setMaxBodyMb(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
+                  />
+                </div>
+              </div>
+              <label className="flex items-center gap-2 cursor-pointer text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={enableGzip}
+                  onChange={(e) => setEnableGzip(e.target.checked)}
+                />
+                Enable Gzip Compression
+              </label>
+              <div>
+                <label className="block text-zinc-400 mb-1">EnvironmentFile (optional)</label>
+                <input
+                  type="text"
+                  value={envFile}
+                  onChange={(e) => setEnvFile(e.target.value)}
+                  placeholder="/opt/app/.env"
                   className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-zinc-100"
                 />
               </div>

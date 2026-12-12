@@ -4,6 +4,7 @@ export interface SloBudget {
   weeklyDowntime: string;
   monthlyDowntime: string;
   yearlyDowntime: string;
+  allowedMonthlyErrors: number;
   prometheusAlertYaml: string;
 }
 
@@ -21,10 +22,14 @@ function formatDuration(seconds: number): string {
 
 export function calculateSloBudget(
   sloPercent: number,
-  serviceName = "api-gateway"
+  serviceName = "api-gateway",
+  monthlyRequests = 10_000_000
 ): SloBudget {
   const clamped = Math.min(99.9999, Math.max(90, sloPercent));
   const errFraction = (100 - clamped) / 100;
+  const allowedMonthlyErrors = Math.round(
+    Math.max(0, monthlyRequests) * errFraction
+  );
 
   const daySec = 86_400 * errFraction;
   const weekSec = 604_800 * errFraction;
@@ -69,6 +74,7 @@ export function calculateSloBudget(
     weeklyDowntime: formatDuration(weekSec),
     monthlyDowntime: formatDuration(monthSec),
     yearlyDowntime: formatDuration(yearSec),
+    allowedMonthlyErrors,
     prometheusAlertYaml,
   };
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Regex, CheckCircle2, XCircle } from "lucide-react";
+import { Regex, CheckCircle2, XCircle, Copy, Check } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
 import { REGEX_PRESETS, runDevopsRegex } from "@/lib/tools/regexLog";
 
@@ -9,11 +9,45 @@ export function RegexLogTester() {
   const [pattern, setPattern] = useState(REGEX_PRESETS[0].pattern);
   const [flags, setFlags] = useState(REGEX_PRESETS[0].flags);
   const [sampleLog, setSampleLog] = useState(REGEX_PRESETS[0].sampleLog);
+  const [copiedGrep, setCopiedGrep] = useState(false);
 
   const result = useMemo(
     () => runDevopsRegex(pattern, flags, sampleLog),
     [pattern, flags, sampleLog]
   );
+
+  const highlightedNodes = useMemo(() => {
+    if (!result.valid || result.matches.length === 0) {
+      return sampleLog;
+    }
+    const parts: React.ReactNode[] = [];
+    let cursor = 0;
+    result.matches.forEach((m, i) => {
+      if (m.index > cursor) {
+        parts.push(sampleLog.slice(cursor, m.index));
+      }
+      parts.push(
+        <mark
+          key={i}
+          className="bg-emerald-500/25 text-emerald-200 rounded px-0.5"
+        >
+          {m.match}
+        </mark>
+      );
+      cursor = m.index + m.match.length;
+    });
+    if (cursor < sampleLog.length) {
+      parts.push(sampleLog.slice(cursor));
+    }
+    return parts;
+  }, [result, sampleLog]);
+
+  const handleCopyGrep = async () => {
+    const cmd = `grep -E '${pattern.replace(/'/g, "'\\''")}' /var/log/nginx/access.log`;
+    await navigator.clipboard.writeText(cmd);
+    setCopiedGrep(true);
+    setTimeout(() => setCopiedGrep(false), 1800);
+  };
 
   return (
     <div className="space-y-4">
@@ -82,10 +116,34 @@ export function RegexLogTester() {
           minHeight="h-[380px]"
         />
 
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-2.5 overflow-y-auto h-[422px]">
-          <div className="text-xs font-semibold text-zinc-300">
-            Matched Extracts ({result.matches.length})
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-3 overflow-y-auto h-[422px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-zinc-300">
+              Highlighted Logs &amp; Extracts ({result.matches.length})
+            </span>
+            <button
+              type="button"
+              onClick={handleCopyGrep}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-300 cursor-pointer"
+              title="Copy grep -E command"
+            >
+              {copiedGrep ? (
+                <>
+                  <Check className="w-3 h-3 text-emerald-400" />
+                  <span className="text-emerald-400">Copied grep</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" />
+                  <span>Copy grep -E</span>
+                </>
+              )}
+            </button>
           </div>
+
+          <pre className="rounded-lg border border-zinc-800 bg-zinc-950 p-2.5 font-mono text-[11px] text-zinc-300 overflow-x-auto whitespace-pre-wrap">
+            {highlightedNodes}
+          </pre>
           {result.matches.length === 0 ? (
             <p className="text-xs text-zinc-500">No matches found.</p>
           ) : (
