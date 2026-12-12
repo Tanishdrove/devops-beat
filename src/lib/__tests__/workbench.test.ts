@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { analyzeTerraformPlan } from "@/lib/analyzers/terraformPlan";
 import { analyzeDockerfile, autoFixDockerfile } from "@/lib/analyzers/dockerfile";
 import {
   autoFixKubernetesManifest,
@@ -224,5 +225,24 @@ describe("VPC CIDR Planner", () => {
 
     const ok = checkVpnOverlap("10.0.0.0/16", "192.168.100.0/24");
     expect(ok.valid).toBe(true);
+  });
+});
+
+describe("Terraform Plan & Drift Analyzer", () => {
+  it("detects out-of-band drift and forced replacements", () => {
+    const plan = `Note: Objects have changed outside of Terraform
+  # aws_security_group.api has changed
+  ~ resource "aws_security_group" "api" {
+      ~ ingress = []
+    }
+Terraform will perform the following actions:
+  # aws_db_instance.prod must be replaced
+-/+ resource "aws_db_instance" "prod" {
+      ~ engine_version = "14" -> "16" # forces replacement
+    }`;
+    const res = analyzeTerraformPlan(plan);
+    expect(res.drift).toBe(1);
+    expect(res.replace).toBe(1);
+    expect(res.riskLevel).toBe("critical");
   });
 });

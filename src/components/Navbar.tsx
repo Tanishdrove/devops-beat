@@ -10,6 +10,7 @@ import {
   Terminal,
   CalendarClock,
   Network,
+  GitCompare,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -20,7 +21,8 @@ export type ToolId =
   | "dockerfile"
   | "kubernetes"
   | "cron"
-  | "cidr";
+  | "cidr"
+  | "terraform";
 
 interface NavbarProps {
   activeTool: ToolId;
@@ -39,6 +41,7 @@ const TOOLS: {
   { id: "kubernetes", label: "K8s / Helm Lint", shortLabel: "K8s", icon: Boxes },
   { id: "cron", label: "Cron / systemd", shortLabel: "Cron", icon: CalendarClock },
   { id: "cidr", label: "VPC CIDR", shortLabel: "CIDR", icon: Network },
+  { id: "terraform", label: "TF Plan / Drift", shortLabel: "TF Plan", icon: GitCompare },
 ];
 
 export function Navbar({ activeTool, onSelectTool }: NavbarProps) {

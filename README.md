@@ -26,7 +26,10 @@ A unified, privacy-first **6-in-1 DevOps Workbench** built with Next.js, Tailwin
    - Validates 5-field cron expressions, previews the next 10 UTC & local runs, and generates `systemd` `.timer` units (`OnCalendar`).
 
 6. **VPC CIDR & Subnet Planner**
-   - Carves Public, Private, and Database subnets across 2 or 3 Availability Zones and exports Terraform `locals`.
+   - Carves Public, Private, and Database subnets across 2 or 3 Availability Zones, checks Site-to-Site VPN on-premises CIDR overlaps, and exports Terraform `locals`.
+
+7. **Terraform Plan & Drift Analyzer**
+   - Parses `terraform plan` output (with ANSI color stripping) to highlight out-of-band drift, forced replacements, and destructive changes.
 
 ## Run Locally
 

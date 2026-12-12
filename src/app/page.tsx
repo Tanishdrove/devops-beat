@@ -9,6 +9,7 @@ import { DockerfileAnalyzer } from "@/components/tools/DockerfileAnalyzer";
 import { KubernetesLinter } from "@/components/tools/KubernetesLinter";
 import { CronDebugger } from "@/components/tools/CronDebugger";
 import { CidrPlanner } from "@/components/tools/CidrPlanner";
+import { TerraformPlanAnalyzer } from "@/components/tools/TerraformPlanAnalyzer";
 import { CommandPalette } from "@/components/CommandPalette";
 
 const VALID_TOOLS = new Set<ToolId>([
@@ -18,6 +19,7 @@ const VALID_TOOLS = new Set<ToolId>([
   "kubernetes",
   "cron",
   "cidr",
+  "terraform",
 ]);
 
 function WorkbenchContent() {
@@ -42,6 +44,7 @@ function WorkbenchContent() {
         "4": "kubernetes",
         "5": "cron",
         "6": "cidr",
+        "7": "terraform",
       };
       if (map[e.key]) {
         e.preventDefault();
@@ -64,6 +67,7 @@ function WorkbenchContent() {
         {activeTool === "kubernetes" && <KubernetesLinter />}
         {activeTool === "cron" && <CronDebugger />}
         {activeTool === "cidr" && <CidrPlanner />}
+        {activeTool === "terraform" && <TerraformPlanAnalyzer />}
       </main>
 
       <footer className="border-t border-zinc-900 py-4 px-4 sm:px-6 text-center text-[11px] text-zinc-500">
@@ -73,7 +77,7 @@ function WorkbenchContent() {
         </kbd>{" "}
         or{" "}
         <kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
-          Alt+1..6
+          Alt+1..7
         </kbd>{" "}
         to switch tools.
       </footer>

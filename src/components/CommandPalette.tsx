@@ -9,6 +9,7 @@ import {
   Boxes,
   CalendarClock,
   Network,
+  GitCompare,
   SunMoon,
 } from "lucide-react";
 import type { ToolId } from "@/components/Navbar";
@@ -66,6 +67,13 @@ const COMMANDS: {
     hint: "Alt+6 • AWS, Azure, GCP & Terraform",
     tool: "cidr",
     icon: Network,
+  },
+  {
+    id: "terraform",
+    label: "Terraform Plan & Drift Analyzer",
+    hint: "Alt+7 • Spot drift, replacements & destroys",
+    tool: "terraform",
+    icon: GitCompare,
   },
   {
     id: "theme",
