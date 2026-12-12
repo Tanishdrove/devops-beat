@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyzeTerraformPlan } from "@/lib/analyzers/terraformPlan";
+import { envToGhSecretCli, envToK8sSecretYaml } from "@/lib/crypto/envExport";
 import { analyzeDockerfile, autoFixDockerfile } from "@/lib/analyzers/dockerfile";
 import {
   autoFixKubernetesManifest,
@@ -244,5 +245,17 @@ Terraform will perform the following actions:
     expect(res.drift).toBe(1);
     expect(res.replace).toBe(1);
     expect(res.riskLevel).toBe("critical");
+  });
+});
+
+describe(".env Secret Exporters", () => {
+  it("converts .env to base64 K8s Secret YAML and gh secret set CLI", () => {
+    const env = `DB_PASS="s3cr3t"\n# comment\nAPI_KEY=abc123`;
+    const k8s = envToK8sSecretYaml(env);
+    expect(k8s).toContain("kind: Secret");
+    expect(k8s).toContain("DB_PASS: czNjcjN0");
+    const gh = envToGhSecretCli(env);
+    expect(gh).toContain("gh secret set DB_PASS --body 's3cr3t'");
+    expect(gh).toContain("gh secret set API_KEY --body 'abc123'");
   });
 });

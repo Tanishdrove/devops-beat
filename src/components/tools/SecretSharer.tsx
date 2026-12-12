@@ -18,6 +18,11 @@ import {
 } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
 import { encryptSecret, type SecretFormat } from "@/lib/crypto/secret";
+import {
+  envToAzKeyVaultCli,
+  envToGhSecretCli,
+  envToK8sSecretYaml,
+} from "@/lib/crypto/envExport";
 import { cn } from "@/lib/utils";
 
 const FORMAT_PRESETS: {
@@ -89,6 +94,9 @@ export function SecretSharer() {
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [copiedPassphrase, setCopiedPassphrase] = useState(false);
   const [usedPassphrase, setUsedPassphrase] = useState(false);
+  const [envExportMode, setEnvExportMode] = useState<
+    "none" | "k8s" | "gh" | "az"
+  >("none");
 
   const generateRandomPassphrase = () => {
     const charset =
@@ -306,10 +314,65 @@ export function SecretSharer() {
               placeholder={activePreset.placeholder}
               minHeight="h-[380px]"
             />
-            <div className="flex justify-between text-[11px] font-mono text-zinc-500 px-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-zinc-500 px-1">
               <span>{plaintext ? `${plaintext.split(/\r?\n/).length} line(s)` : "Empty"}</span>
+              {format === "env" && plaintext.trim() && (
+                <div className="flex flex-wrap items-center gap-1.5 font-sans">
+                  <span className="text-zinc-400">Local Convert:</span>
+                  {(
+                    [
+                      { id: "k8s", label: "K8s Secret YAML" },
+                      { id: "gh", label: "gh secret set" },
+                      { id: "az", label: "az keyvault" },
+                    ] as const
+                  ).map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() =>
+                        setEnvExportMode((cur) => (cur === m.id ? "none" : m.id))
+                      }
+                      className={cn(
+                        "px-2 py-0.5 rounded border text-[11px] font-medium cursor-pointer",
+                        envExportMode === m.id
+                          ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                          : "border-zinc-800 bg-zinc-900 text-zinc-300 hover:bg-zinc-800"
+                      )}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              )}
               <span>{(new Blob([plaintext]).size / 1024).toFixed(1)} KB / 100 KB max</span>
             </div>
+            {format === "env" && envExportMode !== "none" && plaintext.trim() && (
+              <CodeEditor
+                label={
+                  envExportMode === "k8s"
+                    ? "Kubernetes Secret (base64 encoded locally)"
+                    : envExportMode === "gh"
+                    ? "GitHub CLI Secret Commands"
+                    : "Azure Key Vault CLI Commands"
+                }
+                value={
+                  envExportMode === "k8s"
+                    ? envToK8sSecretYaml(plaintext)
+                    : envExportMode === "gh"
+                    ? envToGhSecretCli(plaintext)
+                    : envToAzKeyVaultCli(plaintext)
+                }
+                readOnly
+                minHeight="h-[190px]"
+                downloadFilename={
+                  envExportMode === "k8s"
+                    ? "secret.yaml"
+                    : envExportMode === "gh"
+                    ? "gh-secrets.sh"
+                    : "az-kv-secrets.sh"
+                }
+              />
+            )}
           </div>
 
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 flex flex-col justify-between gap-4">

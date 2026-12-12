@@ -282,6 +282,7 @@ export function CicdStudio() {
   const [customTaskName, setCustomTaskName] = useState("");
   const [selectedGates, setSelectedGates] = useState<SecurityGateId[]>([]);
   const [privateInfra, setPrivateInfra] = useState(false);
+  const [runsPerDay, setRunsPerDay] = useState(20);
   const dagContainerRef = useRef<HTMLDivElement>(null);
 
   const toggleGate = (id: SecurityGateId) => {
@@ -330,6 +331,14 @@ export function CicdStudio() {
       }),
     [ir, targetFormat, selectedGates, privateInfra]
   );
+
+  const finops = useMemo(() => {
+    const seqMin = ir.jobs.reduce((acc, j) => acc + j.estMinutes, 0);
+    const savedMin = Math.max(0, seqMin - ir.totalCriticalMinutes);
+    const monthlyMin = seqMin * Math.max(1, runsPerDay) * 22;
+    const monthlyUsd = privateInfra ? 0 : monthlyMin * 0.008;
+    return { seqMin, savedMin, monthlyMin, monthlyUsd };
+  }, [ir.jobs, ir.totalCriticalMinutes, runsPerDay, privateInfra]);
   const graph = useMemo(() => buildGraph(ir), [ir]);
   const selectedJob = useMemo(
     () => ir.jobs.find((j) => j.id === selectedJobId) || null,
@@ -441,21 +450,56 @@ export function CicdStudio() {
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setPrivateInfra((v) => !v)}
-          className={cn(
-            "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer shrink-0",
-            privateInfra
-              ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
-              : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
-          )}
-          title="Target self-hosted / private VPC runners instead of public cloud agents"
-        >
-          <Server className="w-3.5 h-3.5" />
-          {privateInfra ? "Private Infra Runners: ON" : "Runners: Public Cloud"}
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
+            <span>Runs/day:</span>
+            <input
+              type="number"
+              min={1}
+              max={1000}
+              value={runsPerDay}
+              onChange={(e) => setRunsPerDay(Math.max(1, Number(e.target.value) || 1))}
+              className="w-16 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-xs font-mono text-zinc-200 focus:outline-none"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setPrivateInfra((v) => !v)}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border cursor-pointer shrink-0",
+              privateInfra
+                ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
+                : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+            )}
+            title="Target self-hosted / private VPC runners instead of public cloud agents"
+          >
+            <Server className="w-3.5 h-3.5" />
+            {privateInfra ? "Private Infra Runners: ON" : "Runners: Public Cloud"}
+          </button>
+        </div>
       </div>
+
+      {!ir.parseError && ir.jobs.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/40 px-3.5 py-2 text-[11px] font-mono text-zinc-400">
+          <span>
+            Monthly CI Estimate ({runsPerDay} runs/day × 22d):{" "}
+            <strong className="text-zinc-200">
+              {finops.monthlyMin.toLocaleString()} min/mo
+            </strong>
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {finops.savedMin > 0 && (
+              <span className="text-emerald-300">
+                Parallelism saves {finops.savedMin}m/run
+              </span>
+            )}
+            <span className={privateInfra ? "text-emerald-300" : "text-amber-300"}>
+              Runner Fee: ${finops.monthlyUsd.toFixed(2)}/mo{" "}
+              {privateInfra ? "(Self-Hosted)" : "(Public Linux @ $0.008/m)"}
+            </span>
+          </div>
+        </div>
+      )}
 
       {sourceFormat === "azure" && (
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 overflow-hidden">
@@ -735,21 +779,56 @@ export function CicdStudio() {
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setPrivateInfra((v) => !v)}
-          className={cn(
-            "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer shrink-0",
-            privateInfra
-              ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
-              : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
-          )}
-          title="Target self-hosted / private VPC runners instead of public cloud agents"
-        >
-          <Server className="w-3.5 h-3.5" />
-          {privateInfra ? "Private Infra Runners: ON" : "Runners: Public Cloud"}
-        </button>
+        <div className="flex items-center gap-2 shrink-0">
+          <label className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
+            <span>Runs/day:</span>
+            <input
+              type="number"
+              min={1}
+              max={1000}
+              value={runsPerDay}
+              onChange={(e) => setRunsPerDay(Math.max(1, Number(e.target.value) || 1))}
+              className="w-16 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-xs font-mono text-zinc-200 focus:outline-none"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => setPrivateInfra((v) => !v)}
+            className={cn(
+              "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium border cursor-pointer shrink-0",
+              privateInfra
+                ? "border-sky-500/40 bg-sky-500/15 text-sky-300"
+                : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+            )}
+            title="Target self-hosted / private VPC runners instead of public cloud agents"
+          >
+            <Server className="w-3.5 h-3.5" />
+            {privateInfra ? "Private Infra Runners: ON" : "Runners: Public Cloud"}
+          </button>
+        </div>
       </div>
+
+      {!ir.parseError && ir.jobs.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-800 bg-zinc-900/40 px-3.5 py-2 text-[11px] font-mono text-zinc-400">
+          <span>
+            Monthly CI Estimate ({runsPerDay} runs/day × 22d):{" "}
+            <strong className="text-zinc-200">
+              {finops.monthlyMin.toLocaleString()} min/mo
+            </strong>
+          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            {finops.savedMin > 0 && (
+              <span className="text-emerald-300">
+                Parallelism saves {finops.savedMin}m/run
+              </span>
+            )}
+            <span className={privateInfra ? "text-emerald-300" : "text-amber-300"}>
+              Runner Fee: ${finops.monthlyUsd.toFixed(2)}/mo{" "}
+              {privateInfra ? "(Self-Hosted)" : "(Public Linux @ $0.008/m)"}
+            </span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
