@@ -1,0 +1,331 @@
+"use client";
+
+import React, { useMemo, useState } from "react";
+import {
+  ReactFlow,
+  Background,
+  Controls,
+  type Node,
+  type Edge,
+  MarkerType,
+  Position,
+} from "@xyflow/react";
+import dagre from "dagre";
+import { ArrowRightLeft, Clock, Flame, GitBranch, Code2 } from "lucide-react";
+import { CodeEditor } from "@/components/CodeEditor";
+import {
+  parsePipeline,
+  serializePipeline,
+  type CicdFormat,
+  type PipelineIR,
+} from "@/lib/cicd/converter";
+import { cn } from "@/lib/utils";
+
+const SAMPLES: Record<CicdFormat, string> = {
+  github: `name: Production CI/CD
+on: [push, pull_request]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm run lint
+  unit_test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm test
+  build_image:
+    runs-on: ubuntu-latest
+    needs: [lint, unit_test]
+    steps:
+      - run: docker build -t app:sha .
+  e2e_tests:
+    runs-on: ubuntu-latest
+    needs: [build_image]
+    steps:
+      - run: npx playwright test
+  deploy_prod:
+    runs-on: ubuntu-latest
+    needs: [e2e_tests]
+    steps:
+      - run: helm upgrade --install app ./chart`,
+  gitlab: `stages:
+  - verify
+  - build
+  - deploy
+
+lint:
+  stage: verify
+  script:
+    - npm ci && npm run lint
+
+unit_test:
+  stage: verify
+  script:
+    - npm test
+
+docker_build:
+  stage: build
+  needs: [lint, unit_test]
+  script:
+    - docker build -t registry/app:latest .
+
+deploy_prod:
+  stage: deploy
+  needs: [docker_build]
+  script:
+    - kubectl apply -f k8s/`,
+  jenkins: `pipeline {
+  agent any
+  stages {
+    stage('Checkout & Lint') {
+      steps {
+        sh 'npm ci && npm run lint'
+      }
+    }
+    stage('Test') {
+      steps {
+        sh 'npm test'
+      }
+    }
+    stage('Build Docker') {
+      steps {
+        sh 'docker build -t app:latest .'
+      }
+    }
+    stage('Deploy') {
+      steps {
+        sh 'helm upgrade --install app ./chart'
+      }
+    }
+  }
+}`,
+};
+
+function buildGraph(ir: PipelineIR): { nodes: Node[]; edges: Edge[] } {
+  const g = new dagre.graphlib.Graph();
+  g.setDefaultEdgeLabel(() => ({}));
+  g.setGraph({ rankdir: "LR", nodesep: 45, ranksep: 80 });
+
+  const critSet = new Set(ir.criticalPath);
+
+  for (const job of ir.jobs) {
+    g.setNode(job.id, { width: 190, height: 68 });
+  }
+
+  for (const job of ir.jobs) {
+    for (const dep of job.needs) {
+      g.setEdge(dep, job.id);
+    }
+  }
+
+  dagre.layout(g);
+
+  const nodes: Node[] = ir.jobs.map((job) => {
+    const pos = g.node(job.id);
+    const isCritical = critSet.has(job.id);
+    return {
+      id: job.id,
+      position: { x: pos.x - 95, y: pos.y - 34 },
+      sourcePosition: Position.Right,
+      targetPosition: Position.Left,
+      data: {
+        label: (
+          <div className="text-left">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-xs font-semibold text-zinc-100 truncate">
+                {job.name}
+              </span>
+              {isCritical && (
+                <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-medium shrink-0">
+                  Critical
+                </span>
+              )}
+            </div>
+            <div className="text-[10px] text-zinc-400 mt-1 flex items-center gap-2">
+              <span>{job.steps.length} step(s)</span>
+              <span>•</span>
+              <span>~{job.estMinutes}m</span>
+            </div>
+          </div>
+        ),
+      },
+      style: {
+        width: 190,
+        borderRadius: 10,
+        padding: "10px 12px",
+        background: isCritical ? "#1c1917" : "#18181b",
+        border: isCritical ? "1px solid #f59e0b" : "1px solid #3f3f46",
+        boxShadow: isCritical ? "0 0 18px rgba(245, 158, 11, 0.14)" : "none",
+      },
+    };
+  });
+
+  const edges: Edge[] = [];
+  for (const job of ir.jobs) {
+    for (const dep of job.needs) {
+      const isCritEdge = critSet.has(dep) && critSet.has(job.id);
+      edges.push({
+        id: `${dep}->${job.id}`,
+        source: dep,
+        target: job.id,
+        animated: isCritEdge,
+        markerEnd: {
+          type: MarkerType.ArrowClosed,
+          color: isCritEdge ? "#f59e0b" : "#71717a",
+        },
+        style: {
+          stroke: isCritEdge ? "#f59e0b" : "#52525b",
+          strokeWidth: isCritEdge ? 2 : 1.5,
+        },
+      });
+    }
+  }
+
+  return { nodes, edges };
+}
+
+export function CicdStudio() {
+  const [sourceFormat, setSourceFormat] = useState<CicdFormat>("github");
+  const [targetFormat, setTargetFormat] = useState<CicdFormat>("gitlab");
+  const [code, setCode] = useState(SAMPLES.github);
+  const [rightTab, setRightTab] = useState<"dag" | "converted">("dag");
+
+  const ir = useMemo(() => parsePipeline(code, sourceFormat), [code, sourceFormat]);
+  const convertedCode = useMemo(
+    () => serializePipeline(ir, targetFormat),
+    [ir, targetFormat]
+  );
+  const graph = useMemo(() => buildGraph(ir), [ir]);
+
+  const handleSourceChange = (fmt: CicdFormat) => {
+    setSourceFormat(fmt);
+    setCode(SAMPLES[fmt]);
+    if (fmt === targetFormat) {
+      setTargetFormat(fmt === "github" ? "gitlab" : "github");
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold text-zinc-100">
+            CI/CD Pipeline Converter &amp; DAG Visualizer
+          </h1>
+          <p className="text-xs text-zinc-400">
+            Convert between GitHub Actions, GitLab CI, and Jenkinsfile, and spot critical-path bottlenecks.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Source format"
+            value={sourceFormat}
+            onChange={(e) => handleSourceChange(e.target.value as CicdFormat)}
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-200 focus:outline-none"
+          >
+            <option value="github">From: GitHub Actions</option>
+            <option value="gitlab">From: GitLab CI</option>
+            <option value="jenkins">From: Jenkinsfile</option>
+          </select>
+
+          <ArrowRightLeft className="w-3.5 h-3.5 text-zinc-500" />
+
+          <select
+            aria-label="Target format"
+            value={targetFormat}
+            onChange={(e) => setTargetFormat(e.target.value as CicdFormat)}
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-200 focus:outline-none"
+          >
+            <option value="github">To: GitHub Actions</option>
+            <option value="gitlab">To: GitLab CI</option>
+            <option value="jenkins">To: Jenkinsfile</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <CodeEditor
+          label={`Source (${sourceFormat.toUpperCase()})`}
+          value={code}
+          onChange={setCode}
+          minHeight="h-[480px]"
+        />
+
+        <div className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[522px]">
+          <div className="px-4 py-2.5 border-b border-zinc-800 bg-zinc-900/80 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1 p-0.5 rounded-lg bg-zinc-950 border border-zinc-800">
+              <button
+                type="button"
+                onClick={() => setRightTab("dag")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer",
+                  rightTab === "dag"
+                    ? "bg-zinc-800 text-amber-300"
+                    : "text-zinc-400 hover:text-zinc-200"
+                )}
+              >
+                <GitBranch className="w-3.5 h-3.5" />
+                DAG Visualizer
+              </button>
+              <button
+                type="button"
+                onClick={() => setRightTab("converted")}
+                className={cn(
+                  "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium cursor-pointer",
+                  rightTab === "converted"
+                    ? "bg-zinc-800 text-emerald-300"
+                    : "text-zinc-400 hover:text-zinc-200"
+                )}
+              >
+                <Code2 className="w-3.5 h-3.5" />
+                Converted ({targetFormat})
+              </button>
+            </div>
+
+            {!ir.parseError && ir.jobs.length > 0 && (
+              <div className="flex items-center gap-3 text-[11px] text-zinc-400">
+                <span className="inline-flex items-center gap-1 text-amber-300">
+                  <Flame className="w-3.5 h-3.5" />
+                  Critical path: {ir.criticalPath.length} jobs
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Clock className="w-3.5 h-3.5" />
+                  ~{ir.totalCriticalMinutes}m est.
+                </span>
+              </div>
+            )}
+          </div>
+
+          {ir.parseError ? (
+            <div className="p-6 text-xs text-rose-300 font-mono">
+              Parse error: {ir.parseError}
+            </div>
+          ) : rightTab === "dag" ? (
+            <div className="flex-1 bg-zinc-950/70">
+              <ReactFlow
+                nodes={graph.nodes}
+                edges={graph.edges}
+                fitView
+                proOptions={{ hideAttribution: true }}
+              >
+                <Background color="#27272a" gap={18} />
+                <Controls />
+              </ReactFlow>
+            </div>
+          ) : (
+            <CodeEditor
+              label={`Converted (${targetFormat.toUpperCase()})`}
+              value={convertedCode}
+              readOnly
+              minHeight="h-[465px]"
+              className="border-0 rounded-none"
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,291 @@
+import * as yaml from "js-yaml";
+import type { Severity } from "./dockerfile";
+
+export interface K8sFinding {
+  id: string;
+  resource: string;
+  severity: Severity;
+  category: "Security" | "Reliability" | "Deprecation" | "Resources";
+  title: string;
+  description: string;
+  suggestion: string;
+}
+
+export interface K8sLintResult {
+  resources: { kind: string; name: string; apiVersion: string }[];
+  findings: K8sFinding[];
+  parseError?: string;
+  isHelmTemplate: boolean;
+}
+
+const DEPRECATED_APIS: Record<string, string> = {
+  "extensions/v1beta1": "apps/v1 (Deployments/DaemonSets) or networking.k8s.io/v1 (Ingress)",
+  "apps/v1beta1": "apps/v1",
+  "apps/v1beta2": "apps/v1",
+  "networking.k8s.io/v1beta1": "networking.k8s.io/v1",
+  "policy/v1beta1": "PodSecurityPolicy was removed in K8s 1.25; use Pod Security Admission or policy/v1 (PDB).",
+  "batch/v1beta1": "batch/v1 (CronJob)",
+};
+
+function sanitizeHelmTemplate(input: string): { sanitized: string; isHelm: boolean } {
+  const isHelm = /\{\{[-~]?\s*[\s\S]*?\s*[-~]?\}\}/.test(input);
+  if (!isHelm) return { sanitized: input, isHelm: false };
+
+  const lines = input.split(/\r?\n/);
+  const cleaned = lines
+    .map((line) => {
+      const trimmed = line.trim();
+      // Drop standalone Helm control directives like {{- if ... }} or {{- end }}
+      if (/^\{\{[-~]?\s*(if|else|end|range|with|define|block|include|template)\b/.test(trimmed)) {
+        return "";
+      }
+      // Replace inline {{ ... }} values with safe placeholder strings
+      return line.replace(/\{\{[\s\S]*?\}\}/g, '"helm-value"');
+    })
+    .join("\n");
+
+  return { sanitized: cleaned, isHelm: true };
+}
+
+interface K8sDoc {
+  apiVersion?: string;
+  kind?: string;
+  metadata?: { name?: string; namespace?: string };
+  spec?: {
+    replicas?: number;
+    hostNetwork?: boolean;
+    hostPID?: boolean;
+    hostIPC?: boolean;
+    securityContext?: {
+      runAsNonRoot?: boolean;
+    };
+    containers?: K8sContainer[];
+    initContainers?: K8sContainer[];
+    template?: {
+      spec?: {
+        hostNetwork?: boolean;
+        hostPID?: boolean;
+        hostIPC?: boolean;
+        securityContext?: { runAsNonRoot?: boolean };
+        containers?: K8sContainer[];
+        initContainers?: K8sContainer[];
+      };
+    };
+  };
+}
+
+interface K8sContainer {
+  name?: string;
+  image?: string;
+  resources?: {
+    requests?: { cpu?: string; memory?: string };
+    limits?: { cpu?: string; memory?: string };
+  };
+  securityContext?: {
+    runAsNonRoot?: boolean;
+    allowPrivilegeEscalation?: boolean;
+    readOnlyRootFilesystem?: boolean;
+    privileged?: boolean;
+  };
+  livenessProbe?: unknown;
+  readinessProbe?: unknown;
+}
+
+export function lintKubernetesManifest(input: string): K8sLintResult {
+  if (!input.trim()) {
+    return { resources: [], findings: [], isHelmTemplate: false };
+  }
+
+  const { sanitized, isHelm } = sanitizeHelmTemplate(input);
+  let docs: unknown[] = [];
+
+  try {
+    docs = yaml.loadAll(sanitized).filter((d) => d && typeof d === "object");
+  } catch (err) {
+    return {
+      resources: [],
+      findings: [],
+      isHelmTemplate: isHelm,
+      parseError: err instanceof Error ? err.message : "Invalid YAML syntax",
+    };
+  }
+
+  const resources: { kind: string; name: string; apiVersion: string }[] = [];
+  const findings: K8sFinding[] = [];
+
+  for (const rawDoc of docs) {
+    const doc = rawDoc as K8sDoc;
+    const kind = doc.kind || "Unknown";
+    const apiVersion = doc.apiVersion || "unknown";
+    const name = doc.metadata?.name || "unnamed";
+    const resourceLabel = `${kind}/${name}`;
+
+    resources.push({ kind, name, apiVersion });
+
+    // 1. Deprecated APIs
+    if (DEPRECATED_APIS[apiVersion]) {
+      findings.push({
+        id: `deprecated-api-${resourceLabel}`,
+        resource: resourceLabel,
+        severity: "critical",
+        category: "Deprecation",
+        title: `Deprecated apiVersion: ${apiVersion}`,
+        description: `${apiVersion} is deprecated or removed in modern Kubernetes clusters.`,
+        suggestion: `Migrate to \`${DEPRECATED_APIS[apiVersion]}\`.`,
+      });
+    }
+
+    // Extract PodSpec (works for Pod, Deployment, StatefulSet, DaemonSet, Job)
+    const podSpec = doc.spec?.template?.spec || doc.spec;
+    if (!podSpec) continue;
+
+    if (podSpec.hostNetwork || podSpec.hostPID || podSpec.hostIPC) {
+      findings.push({
+        id: `host-ns-${resourceLabel}`,
+        resource: resourceLabel,
+        severity: "critical",
+        category: "Security",
+        title: "Pod shares host network/PID/IPC namespace",
+        description: "Enabling `hostNetwork`, `hostPID`, or `hostIPC` breaks container isolation.",
+        suggestion: "Remove `hostNetwork`/`hostPID`/`hostIPC` unless strictly required for a CNI or node agent.",
+      });
+    }
+
+    if (kind === "Deployment" && doc.spec?.replicas === 1) {
+      findings.push({
+        id: `single-replica-${resourceLabel}`,
+        resource: resourceLabel,
+        severity: "info",
+        category: "Reliability",
+        title: "Deployment has replicas: 1",
+        description: "A single replica causes downtime during node drains or rolling updates.",
+        suggestion: "Set `replicas: 2` or higher and pair with a `PodDisruptionBudget`.",
+      });
+    }
+
+    const podRunsAsNonRoot = podSpec.securityContext?.runAsNonRoot === true;
+    const containers = [
+      ...(podSpec.containers || []),
+      ...(podSpec.initContainers || []),
+    ];
+
+    for (const c of containers) {
+      const cName = c.name || "container";
+      const cLabel = `${resourceLabel} (${cName})`;
+
+      // Image tag check
+      if (c.image && c.image !== "helm-value") {
+        if (!c.image.includes(":") && !c.image.includes("@sha256:")) {
+          findings.push({
+            id: `no-tag-${cLabel}`,
+            resource: cLabel,
+            severity: "warning",
+            category: "Reliability",
+            title: `Image "${c.image}" has no explicit tag`,
+            description: "Untagged images default to `:latest` and cause unpredictable rollouts.",
+            suggestion: `Pin an immutable version tag, e.g. \`${c.image}:1.2.3\`.`,
+          });
+        } else if (c.image.endsWith(":latest")) {
+          findings.push({
+            id: `latest-tag-${cLabel}`,
+            resource: cLabel,
+            severity: "warning",
+            category: "Reliability",
+            title: `Image uses :latest tag (${c.image})`,
+            description: "`:latest` makes rollbacks unreliable and can pull unexpected changes.",
+            suggestion: "Pin a semantic version tag or image digest.",
+          });
+        }
+      }
+
+      // Resources check
+      if (!c.resources?.requests?.cpu || !c.resources?.requests?.memory) {
+        findings.push({
+          id: `missing-requests-${cLabel}`,
+          resource: cLabel,
+          severity: "warning",
+          category: "Resources",
+          title: "Missing resources.requests (cpu / memory)",
+          description: "Without requests, the scheduler cannot pack pods accurately and nodes risk overcommit.",
+          suggestion: "Set `resources.requests.cpu` (e.g. `100m`) and `resources.requests.memory` (e.g. `128Mi`).",
+        });
+      }
+      if (!c.resources?.limits?.memory) {
+        findings.push({
+          id: `missing-limits-${cLabel}`,
+          resource: cLabel,
+          severity: "warning",
+          category: "Resources",
+          title: "Missing resources.limits.memory",
+          description: "A memory leak can trigger OOMKills for neighboring pods on the node.",
+          suggestion: "Set `resources.limits.memory` (e.g. `256Mi`).",
+        });
+      }
+
+      // SecurityContext checks
+      if (c.securityContext?.privileged) {
+        findings.push({
+          id: `privileged-${cLabel}`,
+          resource: cLabel,
+          severity: "critical",
+          category: "Security",
+          title: "Container runs in privileged mode",
+          description: "`privileged: true` grants near-root host access.",
+          suggestion: "Remove `privileged: true` and drop unnecessary Linux capabilities.",
+        });
+      }
+      if (!podRunsAsNonRoot && c.securityContext?.runAsNonRoot !== true) {
+        findings.push({
+          id: `non-root-${cLabel}`,
+          resource: cLabel,
+          severity: "critical",
+          category: "Security",
+          title: "runAsNonRoot is not set to true",
+          description: "Containers may run as UID 0 unless `runAsNonRoot: true` is enforced.",
+          suggestion: "Set `securityContext.runAsNonRoot: true` at the pod or container level.",
+        });
+      }
+      if (c.securityContext?.allowPrivilegeEscalation !== false) {
+        findings.push({
+          id: `priv-esc-${cLabel}`,
+          resource: cLabel,
+          severity: "warning",
+          category: "Security",
+          title: "allowPrivilegeEscalation is not explicitly false",
+          description: "Processes could gain more privileges than their parent process.",
+          suggestion: "Set `securityContext.allowPrivilegeEscalation: false`.",
+        });
+      }
+      if (c.securityContext?.readOnlyRootFilesystem !== true) {
+        findings.push({
+          id: `readonly-fs-${cLabel}`,
+          resource: cLabel,
+          severity: "info",
+          category: "Security",
+          title: "readOnlyRootFilesystem is not enabled",
+          description: "Writable root filesystems make it easier for attackers to persist binaries.",
+          suggestion: "Set `readOnlyRootFilesystem: true` and mount `emptyDir` for `/tmp` if needed.",
+        });
+      }
+
+      // Probes (only for non-init containers on Workload kinds)
+      const isWorkload = ["Deployment", "StatefulSet", "DaemonSet", "Pod"].includes(kind);
+      const isInit = (podSpec.initContainers || []).includes(c);
+      if (isWorkload && !isInit) {
+        if (!c.livenessProbe || !c.readinessProbe) {
+          findings.push({
+            id: `probes-${cLabel}`,
+            resource: cLabel,
+            severity: "info",
+            category: "Reliability",
+            title: "Missing livenessProbe or readinessProbe",
+            description: "Kubernetes needs probes to route traffic safely during rollouts and restart deadlocked pods.",
+            suggestion: "Define both `readinessProbe` and `livenessProbe` (HTTP/TCP/exec).",
+          });
+        }
+      }
+    }
+  }
+
+  return { resources, findings, isHelmTemplate: isHelm };
+}

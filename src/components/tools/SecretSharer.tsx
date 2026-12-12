@@ -1,0 +1,317 @@
+"use client";
+
+import React, { useState } from "react";
+import {
+  Check,
+  Copy,
+  Flame,
+  KeyRound,
+  Lock,
+  ShieldCheck,
+  ExternalLink,
+  RefreshCw,
+} from "lucide-react";
+import { CodeEditor } from "@/components/CodeEditor";
+import { encryptSecret, type SecretFormat } from "@/lib/crypto/secret";
+import { cn } from "@/lib/utils";
+
+const FORMAT_PRESETS: {
+  id: SecretFormat;
+  label: string;
+  placeholder: string;
+  sample: string;
+}[] = [
+  {
+    id: "env",
+    label: ".env File",
+    placeholder: "DATABASE_URL=postgres://...\nSTRIPE_SECRET_KEY=sk_live_...",
+    sample: `DATABASE_URL=postgres://app:s3cr3t@db.internal:5432/prod
+REDIS_URL=redis://:pass@cache.internal:6379
+JWT_SECRET=9f8e7d6c5b4a3f2e1d0c
+AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE`,
+  },
+  {
+    id: "kubeconfig",
+    label: "kubeconfig",
+    placeholder: "apiVersion: v1\nkind: Config\nclusters: ...",
+    sample: `apiVersion: v1
+kind: Config
+clusters:
+- cluster:
+    server: https://k8s-prod.internal:6443
+  name: prod-cluster
+users:
+- name: deploy-bot
+  user:
+    token: eyJhbGciOiJSUzI1NiIsImtpZCI6IjEyMyJ9`,
+  },
+  {
+    id: "ssh",
+    label: "SSH Private Key",
+    placeholder: "-----BEGIN OPENSSH PRIVATE KEY-----\n...",
+    sample: `-----BEGIN OPENSSH PRIVATE KEY-----
+b3BlbnNzaC1rZXktdjEAAAAABG5vbmUAAAAEbm9uZQAAAAAAAAABAAAAMwAAAAtzc2gtZW
+QyNTUxOQAAACBExampleDemoKeyMaterialOnlyDoNotUseInProd1234567890
+-----END OPENSSH PRIVATE KEY-----`,
+  },
+  {
+    id: "generic",
+    label: "Generic Secret",
+    placeholder: "Paste any API token, certificate, or password...",
+    sample: `prod-db-root-password: X9#kL2$mP8!qZ4@v`,
+  },
+];
+
+const TTL_OPTIONS = [
+  { label: "15 minutes", value: 900 },
+  { label: "1 hour", value: 3600 },
+  { label: "24 hours", value: 86400 },
+  { label: "7 days", value: 604800 },
+];
+
+export function SecretSharer() {
+  const [format, setFormat] = useState<SecretFormat>("env");
+  const [plaintext, setPlaintext] = useState("");
+  const [passphrase, setPassphrase] = useState("");
+  const [ttlSeconds, setTtlSeconds] = useState(3600);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [shareUrl, setShareUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const activePreset = FORMAT_PRESETS.find((p) => p.id === format)!;
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!plaintext.trim()) {
+      setError("Please enter a secret to encrypt.");
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      const { payload, urlKey } = await encryptSecret(
+        plaintext,
+        format,
+        passphrase
+      );
+
+      const res = await fetch("/api/secrets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ payload, ttlSeconds }),
+      });
+
+      const data = (await res.json()) as { id?: string; error?: string };
+      if (!res.ok || !data.id) {
+        throw new Error(data.error || "Failed to create secret link");
+      }
+
+      const origin = window.location.origin;
+      setShareUrl(`${origin}/s/${data.id}#${urlKey}`);
+      setPlaintext("");
+      setPassphrase("");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Encryption failed");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (!shareUrl) return;
+    await navigator.clipboard.writeText(shareUrl);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-semibold text-zinc-100">
+            Zero-Knowledge .env &amp; Secret Sharer
+          </h1>
+          <p className="text-xs text-zinc-400">
+            Encrypted in your browser with AES-256-GCM. The decryption key lives in the URL{" "}
+            <code className="text-emerald-400">#fragment</code> and is never sent to the server.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setPlaintext(activePreset.sample)}
+          className="self-start sm:self-auto px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+        >
+          Load {activePreset.label} Sample
+        </button>
+      </div>
+
+      {shareUrl ? (
+        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-6 space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
+              <ShieldCheck className="w-5 h-5 text-emerald-400" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-zinc-100">
+                One-Time Burn Link Ready
+              </h2>
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Anyone with this link can view and decrypt the secret{" "}
+                <strong className="text-zinc-200">once</strong> before it is permanently destroyed.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              readOnly
+              value={shareUrl}
+              aria-label="Shareable secret URL"
+              className="flex-1 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs font-mono text-emerald-300 focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer"
+            >
+              {copied ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  Copied!
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Link
+                </>
+              )}
+            </button>
+            <a
+              href={shareUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-zinc-700 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Test
+            </a>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShareUrl(null)}
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-zinc-200 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Share another secret
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={handleCreate} className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2">
+            <CodeEditor
+              label={`Secret Payload (${activePreset.label})`}
+              value={plaintext}
+              onChange={setPlaintext}
+              placeholder={activePreset.placeholder}
+              minHeight="h-[380px]"
+            />
+          </div>
+
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 flex flex-col justify-between gap-4">
+            <div className="space-y-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-300 mb-2">
+                  Secret Format
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {FORMAT_PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setFormat(p.id)}
+                      className={cn(
+                        "px-2.5 py-2 rounded-lg text-xs font-medium border text-left transition-colors cursor-pointer",
+                        format === p.id
+                          ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
+                          : "border-zinc-800 bg-zinc-950/60 text-zinc-400 hover:text-zinc-200"
+                      )}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="ttl-select"
+                  className="block text-xs font-medium text-zinc-300 mb-1.5"
+                >
+                  Auto-Expire After
+                </label>
+                <select
+                  id="ttl-select"
+                  value={ttlSeconds}
+                  onChange={(e) => setTtlSeconds(Number(e.target.value))}
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                >
+                  {TTL_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label} (or 1st read)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="passphrase-input"
+                  className="block text-xs font-medium text-zinc-300 mb-1.5"
+                >
+                  Optional Passphrase (PBKDF2)
+                </label>
+                <div className="relative">
+                  <KeyRound className="w-3.5 h-3.5 text-zinc-500 absolute left-3 top-2.5" />
+                  <input
+                    id="passphrase-input"
+                    type="password"
+                    value={passphrase}
+                    onChange={(e) => setPassphrase(e.target.value)}
+                    placeholder="Leave blank for key-only link"
+                    className="w-full rounded-lg border border-zinc-800 bg-zinc-950 pl-8 pr-3 py-2 text-xs text-zinc-200 placeholder:text-zinc-600 focus:outline-none focus:border-emerald-500/50"
+                  />
+                </div>
+              </div>
+
+              {error && (
+                <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                  {error}
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2.5">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-50 text-zinc-950 font-semibold text-xs transition-colors cursor-pointer"
+              >
+                <Lock className="w-3.5 h-3.5" />
+                {loading ? "Encrypting locally..." : "Encrypt & Generate Burn Link"}
+              </button>
+              <div className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
+                <Flame className="w-3 h-3 text-amber-400" />
+                <span>Burned atomically on first reveal</span>
+              </div>
+            </div>
+          </div>
+        </form>
+      )}
+    </div>
+  );
+}
