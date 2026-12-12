@@ -19,9 +19,10 @@ import {
   ImageDown,
   Plus,
   Search,
+  SquareDashed,
   Trash2,
+  Type,
 } from "lucide-react";
-import { CloudServiceIcon } from "@/components/tools/CloudIcons";
 import {
   exportInfraToMermaid,
   INFRA_PALETTE,
@@ -33,9 +34,10 @@ import {
 } from "@/lib/tools/infraDiagram";
 import { exportElementAsPng } from "@/lib/exportImage";
 import { CodeEditor } from "@/components/CodeEditor";
+import { CloudServiceIcon } from "@/components/tools/CloudIcons";
 import { cn } from "@/lib/utils";
 
-const STORAGE_KEY = "devops-beat-infra-diagram";
+const STORAGE_KEY = "devops-beat-infra-diagram-v2";
 
 const VENDOR_STYLE: Record<
   CloudVendor,
@@ -67,11 +69,82 @@ const VENDOR_STYLE: Record<
   },
 };
 
-function toFlowNode(item: InfraNodeItem, isSelected: boolean, iconId?: string): Node {
+function toFlowNode(
+  item: InfraNodeItem,
+  isSelected: boolean,
+  iconId?: string
+): Node {
+  if (item.nodeKind === "group") {
+    const color = item.color || "#38bdf8";
+    return {
+      id: item.id,
+      position: { x: item.x, y: item.y },
+      zIndex: -1,
+      draggable: true,
+      selectable: true,
+      data: {
+        item,
+        label: (
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="text-[11px] font-bold" style={{ color }}>
+              {item.label}
+            </span>
+            {item.subtitle && (
+              <span className="text-[10px] font-mono text-zinc-400">
+                {item.subtitle}
+              </span>
+            )}
+          </div>
+        ),
+      },
+      style: {
+        width: item.width || 240,
+        height: item.height || 260,
+        borderRadius: 12,
+        padding: "8px 10px",
+        background: `color-mix(in srgb, ${color} 6%, transparent)`,
+        border: isSelected ? `2.5px solid ${color}` : `1.5px solid ${color}`,
+        display: "flex",
+        alignItems: "flex-start",
+        justifyContent: "flex-start",
+        cursor: "grab",
+      },
+    };
+  }
+
+  if (item.nodeKind === "text") {
+    return {
+      id: item.id,
+      position: { x: item.x, y: item.y },
+      zIndex: 5,
+      data: {
+        item,
+        label: (
+          <div className="text-left text-xs font-medium text-zinc-200 whitespace-pre-wrap">
+            {item.label || "Text note"}
+          </div>
+        ),
+      },
+      style: {
+        width: "auto",
+        minWidth: 120,
+        maxWidth: 280,
+        borderRadius: 8,
+        padding: "6px 10px",
+        background: "var(--color-zinc-900)",
+        border: isSelected
+          ? "2px solid var(--color-emerald-400)"
+          : "1.5px dashed var(--sketch-border, #475569)",
+        cursor: "grab",
+      },
+    };
+  }
+
   const vs = VENDOR_STYLE[item.vendor];
   return {
     id: item.id,
     position: { x: item.x, y: item.y },
+    zIndex: 10,
     sourcePosition: Position.Right,
     targetPosition: Position.Left,
     data: {
@@ -123,15 +196,20 @@ function toFlowEdge(e: InfraEdgeItem): Edge {
     source: e.source,
     target: e.target,
     label: e.label,
+    data: { dashed: Boolean(e.dashed) },
     markerEnd: { type: MarkerType.ArrowClosed, color: "#94a3b8" },
-    style: { stroke: "#64748b", strokeWidth: 1.8 },
-    labelStyle: { fill: "#cbd5e1", fontSize: 10, fontFamily: "monospace" },
-    labelBgStyle: { fill: "#0f172a", fillOpacity: 0.85 },
+    style: {
+      stroke: "#94a3b8",
+      strokeWidth: 1.8,
+      strokeDasharray: e.dashed ? "5 4" : undefined,
+    },
+    labelStyle: { fill: "#f8fafc", fontSize: 10, fontFamily: "monospace" },
+    labelBgStyle: { fill: "#0f172a", fillOpacity: 0.9 },
   };
 }
 
 export function InfraDiagramBuilder() {
-  const initialTemplate = INFRA_TEMPLATES["AWS 3-Tier Web"];
+  const initialTemplate = INFRA_TEMPLATES["Enterprise VPC (Draw.io)"];
   const [nodes, setNodes, onNodesChange] = useNodesState<Node>(
     initialTemplate.nodes.map((n) => toFlowNode(n, false))
   );
@@ -141,11 +219,11 @@ export function InfraDiagramBuilder() {
   const [vendorTab, setVendorTab] = useState<"all" | CloudVendor>("all");
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [showMermaid, setShowMermaid] = useState(false);
   const canvasRef = useRef<HTMLDivElement>(null);
-  const nextIdRef = useRef(100);
+  const nextIdRef = useRef(200);
 
-  // Restore saved diagram on mount
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -177,6 +255,10 @@ export function InfraDiagramBuilder() {
         label: raw?.label || n.id,
         subtitle: raw?.subtitle || "",
         vendor: raw?.vendor || "common",
+        nodeKind: raw?.nodeKind || "service",
+        width: raw?.width,
+        height: raw?.height,
+        color: raw?.color,
         x: Math.round(n.position.x),
         y: Math.round(n.position.y),
       };
@@ -186,11 +268,11 @@ export function InfraDiagramBuilder() {
       source: e.source,
       target: e.target,
       label: typeof e.label === "string" ? e.label : undefined,
+      dashed: Boolean((e.data as { dashed?: boolean })?.dashed),
     }));
     return { nodeItems, edgeItems };
   }, [nodes, edges]);
 
-  // Auto-save diagram
   useEffect(() => {
     try {
       localStorage.setItem(
@@ -216,8 +298,9 @@ export function InfraDiagramBuilder() {
         addEdge(
           {
             ...connection,
+            data: { dashed: false },
             markerEnd: { type: MarkerType.ArrowClosed, color: "#94a3b8" },
-            style: { stroke: "#64748b", strokeWidth: 1.8 },
+            style: { stroke: "#94a3b8", strokeWidth: 1.8 },
           },
           eds
         )
@@ -228,16 +311,45 @@ export function InfraDiagramBuilder() {
   const handleAddNode = (p: InfraPaletteItem) => {
     nextIdRef.current += 1;
     const id = `node_${nextIdRef.current}`;
+    const nodeKind =
+      p.id === "zone-vpc"
+        ? "group"
+        : p.id === "zone-text"
+        ? "text"
+        : "service";
     const newItem: InfraNodeItem = {
       id,
       label: p.label,
       subtitle: p.subtitle,
       vendor: p.vendor,
-      x: 120 + (nodes.length % 4) * 60,
-      y: 80 + (nodes.length % 4) * 55,
+      nodeKind,
+      width: nodeKind === "group" ? 240 : undefined,
+      height: nodeKind === "group" ? 260 : undefined,
+      color: nodeKind === "group" ? "#38bdf8" : undefined,
+      x: 120 + (nodes.length % 4) * 50,
+      y: 80 + (nodes.length % 4) * 45,
     };
     setNodes((prev) => [...prev, toFlowNode(newItem, true, p.id)]);
     setSelectedId(id);
+    setSelectedEdgeId(null);
+  };
+
+  const handleQuickAddZone = () => {
+    handleAddNode({
+      id: "zone-vpc",
+      label: "Subnet / Zone",
+      vendor: "common",
+      subtitle: "10.0.1.0/24",
+    });
+  };
+
+  const handleQuickAddText = () => {
+    handleAddNode({
+      id: "zone-text",
+      label: "Text Annotation",
+      vendor: "common",
+      subtitle: "",
+    });
   };
 
   const loadTemplate = (name: string) => {
@@ -246,11 +358,17 @@ export function InfraDiagramBuilder() {
     setNodes(tpl.nodes.map((n) => toFlowNode(n, false)));
     setEdges(tpl.edges.map(toFlowEdge));
     setSelectedId(null);
+    setSelectedEdgeId(null);
   };
 
   const selectedItem = useMemo(
     () => currentItems.nodeItems.find((n) => n.id === selectedId) || null,
     [currentItems.nodeItems, selectedId]
+  );
+
+  const selectedEdge = useMemo(
+    () => edges.find((e) => e.id === selectedEdgeId) || null,
+    [edges, selectedEdgeId]
   );
 
   const updateSelectedNode = (patch: Partial<InfraNodeItem>) => {
@@ -264,6 +382,10 @@ export function InfraDiagramBuilder() {
           label: patch.label ?? raw?.label ?? n.id,
           subtitle: patch.subtitle ?? raw?.subtitle ?? "",
           vendor: raw?.vendor || "common",
+          nodeKind: raw?.nodeKind || "service",
+          width: patch.width ?? raw?.width,
+          height: patch.height ?? raw?.height,
+          color: patch.color ?? raw?.color,
           x: n.position.x,
           y: n.position.y,
         };
@@ -279,6 +401,28 @@ export function InfraDiagramBuilder() {
       prev.filter((e) => e.source !== selectedId && e.target !== selectedId)
     );
     setSelectedId(null);
+  };
+
+  const updateSelectedEdge = (labelText: string, dashed: boolean) => {
+    if (!selectedEdgeId) return;
+    setEdges((prev) =>
+      prev.map((e) => {
+        if (e.id !== selectedEdgeId) return e;
+        return toFlowEdge({
+          id: e.id,
+          source: e.source,
+          target: e.target,
+          label: labelText || undefined,
+          dashed,
+        });
+      })
+    );
+  };
+
+  const deleteSelectedEdge = () => {
+    if (!selectedEdgeId) return;
+    setEdges((prev) => prev.filter((e) => e.id !== selectedEdgeId));
+    setSelectedEdgeId(null);
   };
 
   const filteredPalette = useMemo(() => {
@@ -301,7 +445,7 @@ export function InfraDiagramBuilder() {
             Cloud Infra Diagram Builder
           </h1>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            Click AWS, Azure, GCP, or Infra icons to add nodes, drag handles to connect services, and export PNG or Mermaid.
+            Build layered AWS, Azure, and GCP architecture diagrams with Subnet Zones, Text Notes, Dashed/Solid arrows, and PNG/Mermaid export.
           </p>
         </div>
 
@@ -322,6 +466,7 @@ export function InfraDiagramBuilder() {
               setNodes([]);
               setEdges([]);
               setSelectedId(null);
+              setSelectedEdgeId(null);
             }}
             className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-400 cursor-pointer"
           >
@@ -332,7 +477,7 @@ export function InfraDiagramBuilder() {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         {/* Left: Cloud Icon Palette */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 flex flex-col gap-3 h-[540px]">
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 flex flex-col gap-3 h-[560px]">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-2.5" />
             <input
@@ -393,11 +538,26 @@ export function InfraDiagramBuilder() {
         </div>
 
         {/* Right: Interactive Canvas */}
-        <div className="lg:col-span-3 flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[540px]">
+        <div className="lg:col-span-3 flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[560px]">
           <div className="px-4 py-2 border-b border-zinc-800 bg-zinc-900/80 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-zinc-400">
-              Drag nodes • Connect right→left handles • Click node to edit
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleQuickAddZone}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-200 cursor-pointer"
+              >
+                <SquareDashed className="w-3.5 h-3.5 text-sky-400" />
+                + Add Zone / Subnet
+              </button>
+              <button
+                type="button"
+                onClick={handleQuickAddText}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-200 cursor-pointer"
+              >
+                <Type className="w-3.5 h-3.5 text-amber-400" />
+                + Add Text
+              </button>
+            </div>
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -428,8 +588,18 @@ export function InfraDiagramBuilder() {
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
               onConnect={onConnect}
-              onNodeClick={(_e, node) => setSelectedId(node.id)}
-              onPaneClick={() => setSelectedId(null)}
+              onNodeClick={(_e, node) => {
+                setSelectedId(node.id);
+                setSelectedEdgeId(null);
+              }}
+              onEdgeClick={(_e, edge) => {
+                setSelectedEdgeId(edge.id);
+                setSelectedId(null);
+              }}
+              onPaneClick={() => {
+                setSelectedId(null);
+                setSelectedEdgeId(null);
+              }}
               fitView
               proOptions={{ hideAttribution: true }}
             >
@@ -440,30 +610,107 @@ export function InfraDiagramBuilder() {
 
           {selectedItem && (
             <div className="border-t border-zinc-800 bg-zinc-900/95 px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
-              <span className="text-zinc-400 font-medium">Edit Node:</span>
+              <span className="text-zinc-400 font-medium">
+                {selectedItem.nodeKind === "group"
+                  ? "Zone:"
+                  : selectedItem.nodeKind === "text"
+                  ? "Text:"
+                  : "Node:"}
+              </span>
               <input
                 type="text"
                 value={selectedItem.label}
                 onChange={(e) => updateSelectedNode({ label: e.target.value })}
-                placeholder="Label"
-                className="px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-100 w-40"
+                placeholder="Label / Text"
+                className="px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-100 w-44"
               />
-              <input
-                type="text"
-                value={selectedItem.subtitle}
-                onChange={(e) =>
-                  updateSelectedNode({ subtitle: e.target.value })
-                }
-                placeholder="Subtitle (e.g. Private Subnet)"
-                className="px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-300 flex-1 min-w-[160px]"
-              />
+              {selectedItem.nodeKind !== "text" && (
+                <input
+                  type="text"
+                  value={selectedItem.subtitle}
+                  onChange={(e) =>
+                    updateSelectedNode({ subtitle: e.target.value })
+                  }
+                  placeholder="Subtitle"
+                  className="px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-300 w-36"
+                />
+              )}
+              {selectedItem.nodeKind === "group" && (
+                <>
+                  <input
+                    type="number"
+                    value={selectedItem.width || 240}
+                    onChange={(e) =>
+                      updateSelectedNode({ width: Math.max(120, Number(e.target.value) || 240) })
+                    }
+                    title="Zone Width (px)"
+                    className="px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-200 w-16 font-mono"
+                  />
+                  <input
+                    type="number"
+                    value={selectedItem.height || 260}
+                    onChange={(e) =>
+                      updateSelectedNode({ height: Math.max(100, Number(e.target.value) || 260) })
+                    }
+                    title="Zone Height (px)"
+                    className="px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-200 w-16 font-mono"
+                  />
+                  <input
+                    type="color"
+                    value={selectedItem.color || "#38bdf8"}
+                    onChange={(e) => updateSelectedNode({ color: e.target.value })}
+                    title="Zone Color"
+                    className="w-7 h-7 rounded cursor-pointer bg-transparent border-0"
+                  />
+                </>
+              )}
               <button
                 type="button"
                 onClick={deleteSelectedNode}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-300 cursor-pointer"
+                className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-300 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 Delete
+              </button>
+            </div>
+          )}
+
+          {selectedEdge && (
+            <div className="border-t border-zinc-800 bg-zinc-900/95 px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-zinc-400 font-medium">Edge:</span>
+              <input
+                type="text"
+                value={typeof selectedEdge.label === "string" ? selectedEdge.label : ""}
+                onChange={(e) =>
+                  updateSelectedEdge(
+                    e.target.value,
+                    Boolean((selectedEdge.data as { dashed?: boolean })?.dashed)
+                  )
+                }
+                placeholder="Edge label (e.g. HTTPS, TCP 5432)"
+                className="px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-100 w-52"
+              />
+              <button
+                type="button"
+                onClick={() =>
+                  updateSelectedEdge(
+                    typeof selectedEdge.label === "string" ? selectedEdge.label : "",
+                    !Boolean((selectedEdge.data as { dashed?: boolean })?.dashed)
+                  )
+                }
+                className="px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-300 cursor-pointer"
+              >
+                {(selectedEdge.data as { dashed?: boolean })?.dashed
+                  ? "Style: Dashed"
+                  : "Style: Solid"}
+              </button>
+              <button
+                type="button"
+                onClick={deleteSelectedEdge}
+                className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-300 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Edge
               </button>
             </div>
           )}

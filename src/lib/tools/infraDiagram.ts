@@ -7,11 +7,17 @@ export interface InfraPaletteItem {
   subtitle: string;
 }
 
+export type InfraNodeKind = "service" | "group" | "text";
+
 export interface InfraNodeItem {
   id: string;
   label: string;
   subtitle: string;
   vendor: CloudVendor;
+  nodeKind?: InfraNodeKind;
+  width?: number;
+  height?: number;
+  color?: string;
   x: number;
   y: number;
 }
@@ -21,6 +27,7 @@ export interface InfraEdgeItem {
   source: string;
   target: string;
   label?: string;
+  dashed?: boolean;
 }
 
 export const INFRA_PALETTE: InfraPaletteItem[] = [
@@ -58,12 +65,43 @@ export const INFRA_PALETTE: InfraPaletteItem[] = [
   { id: "common-redis", label: "Redis Cache", vendor: "common", subtitle: "In-Memory" },
   { id: "common-kafka", label: "Kafka", vendor: "common", subtitle: "Event Stream" },
   { id: "common-prom", label: "Prometheus", vendor: "common", subtitle: "Monitoring" },
+  { id: "zone-vpc", label: "VPC / VNet Zone", vendor: "common", subtitle: "10.0.0.0/16" },
+  { id: "zone-text", label: "Text Label", vendor: "common", subtitle: "Annotation" },
 ];
 
 export const INFRA_TEMPLATES: Record<
   string,
   { nodes: InfraNodeItem[]; edges: InfraEdgeItem[] }
 > = {
+  "Enterprise VPC (Draw.io)": {
+    nodes: [
+      { id: "z_edge", label: "1. Edge & Perimeter", subtitle: "Global", vendor: "aws", nodeKind: "group", width: 205, height: 390, color: "#94a3b8", x: 10, y: 10 },
+      { id: "z_vpc", label: "VPC: 172.71.0.0/16", subtitle: "Primary Region", vendor: "aws", nodeKind: "group", width: 690, height: 390, color: "#a855f7", x: 235, y: 10 },
+      { id: "z_pub", label: "2. Public Subnet", subtitle: "Ingress / NAT", vendor: "aws", nodeKind: "group", width: 205, height: 335, color: "#84cc16", x: 250, y: 50 },
+      { id: "z_priv", label: "3. Private Subnet", subtitle: "App & Services", vendor: "aws", nodeKind: "group", width: 225, height: 335, color: "#06b6d4", x: 470, y: 50 },
+      { id: "z_db", label: "4. Database Subnet", subtitle: "Isolated Data", vendor: "aws", nodeKind: "group", width: 195, height: 335, color: "#ec4899", x: 710, y: 50 },
+      { id: "e1", label: "Users / Client", subtitle: "Browsers", vendor: "common", x: 25, y: 55 },
+      { id: "e2", label: "CloudFront", subtitle: "CDN + WAF", vendor: "aws", x: 25, y: 165 },
+      { id: "e3", label: "Amazon S3", subtitle: "Static Assets", vendor: "aws", x: 25, y: 280 },
+      { id: "p1", label: "ALB", subtitle: "External LB", vendor: "aws", x: 265, y: 95 },
+      { id: "p2", label: "NAT Gateway", subtitle: "Egress", vendor: "aws", x: 265, y: 235 },
+      { id: "a1", label: "Amazon EKS", subtitle: "API & Web Pods", vendor: "aws", x: 495, y: 95 },
+      { id: "a2", label: "Redis Cache", subtitle: "Sessions", vendor: "common", x: 495, y: 235 },
+      { id: "d1", label: "Amazon RDS", subtitle: "Primary DB", vendor: "aws", x: 722, y: 95 },
+      { id: "d2", label: "Amazon S3", subtitle: "DB Backups", vendor: "aws", x: 722, y: 235 },
+      { id: "t1", label: "All DB traffic stays inside isolated subnet", subtitle: "", vendor: "common", nodeKind: "text", x: 470, y: 412 },
+    ],
+    edges: [
+      { id: "ee1", source: "e1", target: "e2", label: "HTTPS" },
+      { id: "ee2", source: "e2", target: "e3", dashed: true },
+      { id: "ee3", source: "e2", target: "p1", label: "TLS" },
+      { id: "ee4", source: "p1", target: "a1" },
+      { id: "ee5", source: "a1", target: "p2", dashed: true },
+      { id: "ee6", source: "a1", target: "a2" },
+      { id: "ee7", source: "a1", target: "d1", label: "TCP 5432" },
+      { id: "ee8", source: "d1", target: "d2", dashed: true },
+    ],
+  },
   "AWS 3-Tier Web": {
     nodes: [
       { id: "n1", label: "Users / Client", subtitle: "HTTPS", vendor: "common", x: 20, y: 120 },
