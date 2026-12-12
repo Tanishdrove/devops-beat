@@ -26,6 +26,9 @@ export interface InfraNodeItem {
   align?: "left" | "center" | "right";
   iconSize?: number;
   labelBelow?: boolean;
+  fill?: string;
+  borderStyle?: "solid" | "dashed" | "dotted";
+  borderWidth?: number;
   iconId?: string;
   x: number;
   y: number;
@@ -405,6 +408,17 @@ export function exportInfraToDrawioXml(
     }${n.textColor ? `fontColor=${n.textColor};` : ""}${
       n.align ? `align=${n.align};` : ""
     }`;
+    const frameExtra =
+      n.nodeKind === "text"
+        ? ""
+        : `${n.fill ? `fillColor=${n.fill};` : ""}${
+            n.color && (!n.nodeKind || n.nodeKind === "service")
+              ? `strokeColor=${n.color};`
+              : ""
+          }${n.borderStyle && n.borderStyle !== "solid" ? "dashed=1;" : ""}${
+            n.borderWidth ? `strokeWidth=${n.borderWidth};` : ""
+          }`;
+    style += frameExtra;
     style += fontExtra;
 
     return `        <mxCell id="${cid}" value="${escapeXml(

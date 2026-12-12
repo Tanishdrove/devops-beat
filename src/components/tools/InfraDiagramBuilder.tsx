@@ -9,6 +9,7 @@ import {
   MarkerType,
   NodeResizer,
   Position,
+  SelectionMode,
   type NodeProps,
   addEdge,
   useEdgesState,
@@ -27,6 +28,8 @@ import {
   ImageDown,
   Plus,
   Upload,
+  Undo2,
+  Redo2,
   Search,
   Square,
   SquareDashed,
@@ -98,10 +101,11 @@ const VENDOR_STYLE: Record<
 
 const InfraEditContext = React.createContext<{
   renameNode: (id: string, label: string) => void;
-}>({ renameNode: () => {} });
+  pushHistory: (key?: string) => void;
+}>({ renameNode: () => {}, pushHistory: () => {} });
 
 function InfraNode({ id, data, selected }: NodeProps) {
-  const { renameNode } = React.useContext(InfraEditContext);
+  const { renameNode, pushHistory } = React.useContext(InfraEditContext);
   const [editing, setEditing] = useState(false);
   const item = (data as { item?: InfraNodeItem }).item;
   const isGroup = item?.nodeKind === "group";
@@ -122,6 +126,7 @@ function InfraNode({ id, data, selected }: NodeProps) {
     >
       <NodeResizer
         isVisible={selected}
+        onResizeStart={() => pushHistory()}
         minWidth={isText ? 60 : 80}
         minHeight={isText ? 24 : 40}
         color="#10b981"
@@ -148,6 +153,11 @@ function InfraNode({ id, data, selected }: NodeProps) {
 }
 
 const nodeTypes = { infra: InfraNode };
+
+function bwidth(item: InfraNodeItem, def: number, isSelected: boolean): number {
+  const w = item.borderWidth ?? def;
+  return isSelected ? w + 0.5 : w;
+}
 
 function defaultZIndex(kind?: InfraNodeKind): number {
   if (kind === "group") return -1;
@@ -218,8 +228,9 @@ function toFlowNode(
       style: {
         borderRadius: 12,
         padding: "8px 10px",
-        background: `color-mix(in srgb, ${color} 6%, transparent)`,
-        border: isSelected ? `2.5px solid ${color}` : `1.5px solid ${color}`,
+        background:
+          item.fill ?? `color-mix(in srgb, ${color} 6%, transparent)`,
+        border: `${bwidth(item, 1.5, isSelected)}px ${item.borderStyle ?? "solid"} ${color}`,
         display: "flex",
         alignItems: "flex-start",
         justifyContent: "flex-start",
@@ -248,10 +259,12 @@ function toFlowNode(
         minWidth: 60,
         borderRadius: 8,
         padding: "6px 10px",
-        background: "var(--color-zinc-900)",
+        background: item.fill ?? "var(--color-zinc-900)",
         border: isSelected
           ? "2px solid var(--color-emerald-400)"
-          : "1.5px dashed var(--sketch-border, #475569)",
+          : `${item.borderWidth ?? 1.5}px ${item.borderStyle ?? "dashed"} ${
+              item.color ?? "var(--sketch-border, #475569)"
+            }`,
         cursor: "grab",
       },
     };
@@ -289,8 +302,8 @@ function toFlowNode(
         justifyContent: "center",
         borderRadius: item.nodeKind === "pill" ? 9999 : 10,
         padding: "10px 14px",
-        background: "var(--color-zinc-900)",
-        border: isSelected ? `2.5px solid ${color}` : `2px solid ${color}`,
+        background: item.fill ?? "var(--color-zinc-900)",
+        border: `${bwidth(item, 2, isSelected)}px ${item.borderStyle ?? "solid"} ${color}`,
         boxShadow: "3px 3px 0px var(--sketch-shadow, #020617)",
         cursor: "grab",
       },
@@ -320,9 +333,16 @@ function toFlowNode(
             >
               <polygon
                 points="60,3 117,40 60,77 3,40"
-                fill="var(--color-zinc-900)"
+                fill={item.fill ?? "var(--color-zinc-900)"}
                 stroke={color}
-                strokeWidth={isSelected ? 3 : 2}
+                strokeWidth={isSelected ? 3 : item.borderWidth ?? 2}
+                strokeDasharray={
+                  item.borderStyle === "dashed"
+                    ? "6 4"
+                    : item.borderStyle === "dotted"
+                    ? "2 3"
+                    : undefined
+                }
               />
             </svg>
             <div className="relative z-10 text-center px-3">
@@ -454,8 +474,10 @@ function toFlowNode(
     style: {
       borderRadius: 12,
       padding: "8px 10px",
-      background: "var(--color-zinc-900)",
-      border: isSelected ? `2.5px solid ${vs.border}` : `2px solid ${vs.border}`,
+      background: item.fill ?? "var(--color-zinc-900)",
+      border: `${bwidth(item, 2, isSelected)}px ${item.borderStyle ?? "solid"} ${
+        item.color ?? vs.border
+      }`,
       boxShadow: "3px 3px 0px var(--sketch-shadow, #020617)",
       cursor: "grab",
     },
@@ -505,6 +527,69 @@ export function InfraDiagramBuilder() {
   const importRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const nextIdRef = useRef(200);
+  const nodesRef = useRef<Node[]>(nodes);
+  const edgesRef = useRef<Edge[]>(edges);
+  const pastRef = useRef<{ nodes: Node[]; edges: Edge[] }[]>([]);
+  const futureRef = useRef<{ nodes: Node[]; edges: Edge[] }[]>([]);
+  const lastKeyRef = useRef<string | null>(null);
+  const clipboardRef = useRef<{
+    nodes: InfraNodeItem[];
+    edges: InfraEdgeItem[];
+  } | null>(null);
+  const [selectedCount, setSelectedCount] = useState(0);
+
+  useEffect(() => {
+    nodesRef.current = nodes;
+    edgesRef.current = edges;
+  });
+
+  const pushHistory = useCallback((key?: string) => {
+    if (key && lastKeyRef.current === key) return;
+    lastKeyRef.current = key ?? null;
+    pastRef.current.push({
+      nodes: nodesRef.current,
+      edges: edgesRef.current,
+    });
+    if (pastRef.current.length > 100) pastRef.current.shift();
+    futureRef.current = [];
+  }, []);
+
+  const onSelectionChange = useCallback(
+    ({ nodes: ns }: { nodes: Node[]; edges: Edge[] }) => {
+      setSelectedCount(ns.length);
+      setSelectedId(ns.length === 1 ? ns[0].id : null);
+      if (ns.length > 0) setSelectedEdgeId(null);
+    },
+    []
+  );
+
+  const undo = () => {
+    const prev = pastRef.current.pop();
+    if (!prev) return;
+    futureRef.current.push({
+      nodes: nodesRef.current,
+      edges: edgesRef.current,
+    });
+    lastKeyRef.current = null;
+    setNodes(prev.nodes);
+    setEdges(prev.edges);
+    setSelectedId(null);
+    setSelectedEdgeId(null);
+  };
+
+  const redo = () => {
+    const next = futureRef.current.pop();
+    if (!next) return;
+    pastRef.current.push({
+      nodes: nodesRef.current,
+      edges: edgesRef.current,
+    });
+    lastKeyRef.current = null;
+    setNodes(next.nodes);
+    setEdges(next.edges);
+    setSelectedId(null);
+    setSelectedEdgeId(null);
+  };
 
   useEffect(() => {
     try {
@@ -618,6 +703,7 @@ export function InfraDiagramBuilder() {
       window.alert("Invalid diagram JSON file.");
       return;
     }
+    pushHistory();
     setNodes(parsed.nodes.map((n) => toFlowNode(n, false)));
     setEdges(parsed.edges.map(toFlowEdge));
     setSelectedId(null);
@@ -625,7 +711,8 @@ export function InfraDiagramBuilder() {
   };
 
   const onConnect = useCallback(
-    (connection: Connection) =>
+    (connection: Connection) => {
+      pushHistory();
       setEdges((eds) =>
         addEdge(
           {
@@ -637,8 +724,9 @@ export function InfraDiagramBuilder() {
           },
           eds
         )
-      ),
-    [setEdges]
+      );
+    },
+    [setEdges, pushHistory]
   );
 
   const addCustomItem = (
@@ -649,6 +737,7 @@ export function InfraDiagramBuilder() {
     iconId?: string
   ) => {
     nextIdRef.current += 1;
+    pushHistory();
     const id = `node_${nextIdRef.current}`;
     const newItem: InfraNodeItem = {
       id,
@@ -669,7 +758,10 @@ export function InfraDiagramBuilder() {
       x: 120 + (nodes.length % 4) * 50,
       y: 80 + (nodes.length % 4) * 45,
     };
-    setNodes((prev) => [...prev, toFlowNode(newItem, true, iconId)]);
+    setNodes((prev) => [
+      ...prev.map((n) => ({ ...n, selected: false })),
+      { ...toFlowNode(newItem, true, iconId), selected: true },
+    ]);
     setSelectedId(id);
     setSelectedEdgeId(null);
   };
@@ -687,6 +779,7 @@ export function InfraDiagramBuilder() {
   const loadTemplate = (name: string) => {
     const tpl = INFRA_TEMPLATES[name];
     if (!tpl) return;
+    pushHistory();
     setNodes(tpl.nodes.map((n) => toFlowNode(n, false)));
     setEdges(tpl.edges.map(toFlowEdge));
     setSelectedId(null);
@@ -704,6 +797,23 @@ export function InfraDiagramBuilder() {
   );
 
   const patchNode = (id: string, patch: Partial<InfraNodeItem>) => {
+    const keys = Object.keys(patch);
+    const continuous = [
+      "label",
+      "subtitle",
+      "fontSize",
+      "width",
+      "height",
+      "iconSize",
+      "color",
+      "fill",
+      "textColor",
+    ];
+    pushHistory(
+      keys.every((k) => continuous.includes(k))
+        ? `${id}:${keys.join(",")}`
+        : undefined
+    );
     setNodes((prev) =>
       prev.map((n) => {
         if (n.id !== id) return n;
@@ -723,7 +833,7 @@ export function InfraDiagramBuilder() {
           x: n.position.x,
           y: n.position.y,
         };
-        return toFlowNode(nextItem, true);
+        return { ...toFlowNode(nextItem, Boolean(n.selected)), selected: n.selected };
       })
     );
   };
@@ -734,21 +844,160 @@ export function InfraDiagramBuilder() {
 
   const renameNode = (id: string, label: string) => patchNode(id, { label });
 
-  const duplicateSelectedNode = () => {
-    if (!selectedItem) return;
-    nextIdRef.current += 1;
-    const id = `node_${nextIdRef.current}`;
-    setNodes((prev) => [
-      ...prev,
-      toFlowNode(
-        { ...selectedItem, id, x: selectedItem.x + 30, y: selectedItem.y + 30 },
-        true
+  const copySelection = () => {
+    const ids = new Set(
+      nodesRef.current.filter((n) => n.selected).map((n) => n.id)
+    );
+    if (ids.size === 0 && selectedId) ids.add(selectedId);
+    if (ids.size === 0) return false;
+    clipboardRef.current = {
+      nodes: currentItems.nodeItems.filter((n) => ids.has(n.id)),
+      edges: currentItems.edgeItems.filter(
+        (e) => ids.has(e.source) && ids.has(e.target)
       ),
+    };
+    return true;
+  };
+
+  const pasteClipboard = () => {
+    const clip = clipboardRef.current;
+    if (!clip) return;
+    pushHistory();
+    const idMap = new Map<string, string>();
+    const newNodes = clip.nodes.map((n) => {
+      nextIdRef.current += 1;
+      const id = `node_${nextIdRef.current}`;
+      idMap.set(n.id, id);
+      return {
+        ...toFlowNode({ ...n, id, x: n.x + 30, y: n.y + 30 }, true),
+        selected: true,
+      };
+    });
+    const newEdges = clip.edges.map((e) => {
+      nextIdRef.current += 1;
+      return toFlowEdge({
+        ...e,
+        id: `edge_${nextIdRef.current}`,
+        source: idMap.get(e.source) as string,
+        target: idMap.get(e.target) as string,
+      });
+    });
+    clipboardRef.current = {
+      nodes: clip.nodes.map((n) => ({ ...n, x: n.x + 30, y: n.y + 30 })),
+      edges: clip.edges,
+    };
+    setNodes((prev) => [
+      ...prev.map((n) => ({ ...n, selected: false })),
+      ...newNodes,
     ]);
-    setSelectedId(id);
+    setEdges((prev) => [...prev, ...newEdges]);
+    setSelectedEdgeId(null);
+  };
+
+  const duplicateSelectedNode = () => {
+    if (copySelection()) pasteClipboard();
+  };
+
+  const deleteSelection = () => {
+    const ids = new Set(
+      nodesRef.current.filter((n) => n.selected).map((n) => n.id)
+    );
+    if (ids.size === 0) return;
+    pushHistory();
+    setNodes((prev) => prev.filter((n) => !ids.has(n.id)));
+    setEdges((prev) =>
+      prev.filter((e) => !ids.has(e.source) && !ids.has(e.target))
+    );
+    setSelectedId(null);
+  };
+
+  const alignSelected = (
+    mode: "left" | "center" | "right" | "top" | "middle" | "bottom" | "distH" | "distV"
+  ) => {
+    const sel = nodesRef.current.filter((n) => n.selected);
+    if (sel.length < 2) return;
+    pushHistory();
+    const dim = (n: Node) => ({
+      w: n.measured?.width ?? n.width ?? 160,
+      h: n.measured?.height ?? n.height ?? 70,
+    });
+    const minX = Math.min(...sel.map((n) => n.position.x));
+    const maxR = Math.max(...sel.map((n) => n.position.x + dim(n).w));
+    const minY = Math.min(...sel.map((n) => n.position.y));
+    const maxB = Math.max(...sel.map((n) => n.position.y + dim(n).h));
+    const pos = new Map<string, { x: number; y: number }>();
+
+    if (mode === "distH" || mode === "distV") {
+      const horiz = mode === "distH";
+      const sorted = [...sel].sort((a, b) =>
+        horiz ? a.position.x - b.position.x : a.position.y - b.position.y
+      );
+      const total = sorted.reduce(
+        (s, n) => s + (horiz ? dim(n).w : dim(n).h),
+        0
+      );
+      const span = horiz ? maxR - minX : maxB - minY;
+      const gap = (span - total) / (sorted.length - 1);
+      let cursor = horiz ? minX : minY;
+      sorted.forEach((n) => {
+        pos.set(
+          n.id,
+          horiz
+            ? { x: cursor, y: n.position.y }
+            : { x: n.position.x, y: cursor }
+        );
+        cursor += (horiz ? dim(n).w : dim(n).h) + gap;
+      });
+    } else {
+      sel.forEach((n) => {
+        const { w, h } = dim(n);
+        let { x, y } = n.position;
+        if (mode === "left") x = minX;
+        if (mode === "center") x = (minX + maxR) / 2 - w / 2;
+        if (mode === "right") x = maxR - w;
+        if (mode === "top") y = minY;
+        if (mode === "middle") y = (minY + maxB) / 2 - h / 2;
+        if (mode === "bottom") y = maxB - h;
+        pos.set(n.id, { x, y });
+      });
+    }
+    setNodes((prev) =>
+      prev.map((n) => {
+        const p = pos.get(n.id);
+        return p ? { ...n, position: p } : n;
+      })
+    );
+  };
+
+  const onCanvasKeyDown = (e: React.KeyboardEvent) => {
+    const t = e.target as HTMLElement;
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName)) return;
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    if (mod && k === "z") {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+    } else if (mod && k === "y") {
+      e.preventDefault();
+      redo();
+    } else if (mod && k === "c") {
+      e.preventDefault();
+      copySelection();
+    } else if (mod && k === "v") {
+      e.preventDefault();
+      pasteClipboard();
+    } else if (mod && k === "d") {
+      e.preventDefault();
+      duplicateSelectedNode();
+    } else if (mod && k === "a") {
+      e.preventDefault();
+      setNodes((prev) => prev.map((n) => ({ ...n, selected: true })));
+    }
   };
 
   const deleteSelectedNode = () => {
+    pushHistory();
     if (!selectedId) return;
     setNodes((prev) => prev.filter((n) => n.id !== selectedId));
     setEdges((prev) =>
@@ -765,6 +1014,11 @@ export function InfraDiagramBuilder() {
     edgeType?: "smoothstep" | "default";
   }) => {
     if (!selectedEdgeId) return;
+    pushHistory(
+      "label" in patch || "fontSize" in patch
+        ? `edge:${selectedEdgeId}:${Object.keys(patch).join(",")}`
+        : undefined
+    );
     setEdges((prev) =>
       prev.map((e) => {
         if (e.id !== selectedEdgeId) return e;
@@ -795,6 +1049,7 @@ export function InfraDiagramBuilder() {
   };
 
   const deleteSelectedEdge = () => {
+    pushHistory();
     if (!selectedEdgeId) return;
     setEdges((prev) => prev.filter((e) => e.id !== selectedEdgeId));
     setSelectedEdgeId(null);
@@ -838,6 +1093,7 @@ export function InfraDiagramBuilder() {
           <button
             type="button"
             onClick={() => {
+              pushHistory();
               setNodes([]);
               setEdges([]);
               setSelectedId(null);
@@ -970,6 +1226,22 @@ export function InfraDiagramBuilder() {
               </button>
               <button
                 type="button"
+                onClick={undo}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-200 cursor-pointer"
+                title="Undo (Ctrl+Z)"
+              >
+                <Undo2 className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
+                onClick={redo}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-200 cursor-pointer"
+                title="Redo (Ctrl+Y)"
+              >
+                <Redo2 className="w-3 h-3" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setSnap((v) => !v)}
                 className={cn(
                   "inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 text-[11px] cursor-pointer",
@@ -1033,8 +1305,13 @@ export function InfraDiagramBuilder() {
             </div>
           </div>
 
-          <div ref={canvasRef} className="flex-1 bg-zinc-950">
-            <InfraEditContext.Provider value={{ renameNode }}>
+          <div
+            ref={canvasRef}
+            tabIndex={0}
+            onKeyDown={onCanvasKeyDown}
+            className="flex-1 bg-zinc-950 outline-none"
+          >
+            <InfraEditContext.Provider value={{ renameNode, pushHistory }}>
             <ReactFlow
               nodes={nodes}
               snapToGrid={snap}
@@ -1055,7 +1332,19 @@ export function InfraDiagramBuilder() {
               onPaneClick={() => {
                 setSelectedId(null);
                 setSelectedEdgeId(null);
+                canvasRef.current?.focus();
               }}
+              onNodeDragStart={() => pushHistory()}
+              onBeforeDelete={async () => {
+                pushHistory();
+                return true;
+              }}
+              onSelectionChange={onSelectionChange}
+              deleteKeyCode={["Backspace", "Delete"]}
+              selectionOnDrag
+              selectionMode={SelectionMode.Partial}
+              panOnDrag={[1, 2]}
+              multiSelectionKeyCode={["Shift", "Control", "Meta"]}
               fitView
               proOptions={{ hideAttribution: true }}
             >
@@ -1064,6 +1353,51 @@ export function InfraDiagramBuilder() {
             </ReactFlow>
             </InfraEditContext.Provider>
           </div>
+
+          {selectedCount > 1 && (
+            <div className="border-t border-zinc-800 bg-zinc-900/95 px-3.5 py-2.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+              <span className="text-zinc-400 font-medium mr-1">
+                {selectedCount} selected
+              </span>
+              {(
+                [
+                  ["left", "Left"],
+                  ["center", "Center"],
+                  ["right", "Right"],
+                  ["top", "Top"],
+                  ["middle", "Middle"],
+                  ["bottom", "Bottom"],
+                  ["distH", "Space H"],
+                  ["distV", "Space V"],
+                ] as const
+              ).map(([m, label]) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => alignSelected(m)}
+                  className="px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-300 cursor-pointer"
+                  title={m.startsWith("dist") ? "Distribute evenly" : `Align ${label}`}
+                >
+                  {label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={duplicateSelectedNode}
+                className="px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-300 cursor-pointer"
+              >
+                Duplicate
+              </button>
+              <button
+                type="button"
+                onClick={deleteSelection}
+                className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-300 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete all
+              </button>
+            </div>
+          )}
 
           {selectedItem && (
             <div className="border-t border-zinc-800 bg-zinc-900/95 px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
@@ -1227,17 +1561,57 @@ export function InfraDiagramBuilder() {
                 </label>
                 </>
               )}
-              {(selectedItem.nodeKind === "group" ||
-                selectedItem.nodeKind === "box" ||
-                selectedItem.nodeKind === "pill" ||
-                selectedItem.nodeKind === "diamond") && (
-                <input
-                  type="color"
-                  value={selectedItem.color || "#38bdf8"}
-                  onChange={(e) => updateSelectedNode({ color: e.target.value })}
-                  title="Color"
-                  className="w-7 h-7 rounded cursor-pointer bg-transparent border-0"
-                />
+              {!selectedItem.labelBelow && (
+                <>
+                  <label className="flex items-center gap-1 text-[10px] text-zinc-400">
+                    Fill
+                    <input
+                      type="color"
+                      value={selectedItem.fill || "#18181b"}
+                      onChange={(e) => updateSelectedNode({ fill: e.target.value })}
+                      title="Fill color"
+                      className="w-6 h-6 rounded cursor-pointer bg-transparent border-0"
+                    />
+                  </label>
+                  <label className="flex items-center gap-1 text-[10px] text-zinc-400">
+                    Border
+                    <input
+                      type="color"
+                      value={selectedItem.color || "#38bdf8"}
+                      onChange={(e) => updateSelectedNode({ color: e.target.value })}
+                      title="Border color"
+                      className="w-6 h-6 rounded cursor-pointer bg-transparent border-0"
+                    />
+                  </label>
+                  <select
+                    value={selectedItem.borderStyle ?? "solid"}
+                    onChange={(e) =>
+                      updateSelectedNode({
+                        borderStyle: e.target.value as "solid" | "dashed" | "dotted",
+                      })
+                    }
+                    title="Border style"
+                    className="px-1 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-200 text-[11px]"
+                  >
+                    <option value="solid">Solid</option>
+                    <option value="dashed">Dashed</option>
+                    <option value="dotted">Dotted</option>
+                  </select>
+                  <select
+                    value={selectedItem.borderWidth ?? 2}
+                    onChange={(e) =>
+                      updateSelectedNode({ borderWidth: Number(e.target.value) })
+                    }
+                    title="Border width"
+                    className="px-1 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-200 text-[11px]"
+                  >
+                    {[1, 2, 3, 4].map((w) => (
+                      <option key={w} value={w}>
+                        {w}px
+                      </option>
+                    ))}
+                  </select>
+                </>
               )}
               <div className="flex items-center gap-1">
                 <button
