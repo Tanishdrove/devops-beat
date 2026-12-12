@@ -12,11 +12,14 @@ function shouldIncludeNode(node: HTMLElement): boolean {
 
 export async function exportElementAsPng(
   element: HTMLElement,
-  filename: string
+  filename: string,
+  backgroundColor?: string
 ): Promise<void> {
   const dataUrl = await toPng(element, {
     pixelRatio: 2,
     filter: shouldIncludeNode,
+    backgroundColor,
+    style: backgroundColor ? { background: backgroundColor } : undefined,
   });
 
   const a = document.createElement("a");

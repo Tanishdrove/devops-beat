@@ -22,10 +22,14 @@ import {
   ArrowDown,
   ArrowUp,
   Circle,
+  Cloud,
   Code2,
+  Database,
   Diamond,
   Download,
+  Hexagon,
   ImageDown,
+  ImagePlus,
   Plus,
   Upload,
   Undo2,
@@ -125,6 +129,7 @@ function InfraNode({ id, data, selected }: NodeProps) {
       }}
     >
       <NodeResizer
+        keepAspectRatio={item?.nodeKind === "image"}
         isVisible={selected}
         onResizeStart={() => pushHistory()}
         minWidth={isText ? 60 : 80}
@@ -159,6 +164,56 @@ function bwidth(item: InfraNodeItem, def: number, isSelected: boolean): number {
   return isSelected ? w + 0.5 : w;
 }
 
+function ShapeEl({
+  kind,
+  fill,
+  stroke,
+  strokeWidth,
+  dash,
+}: {
+  kind: InfraNodeKind | undefined;
+  fill: string;
+  stroke: string;
+  strokeWidth: number;
+  dash?: string;
+}) {
+  const p = {
+    fill,
+    stroke,
+    strokeWidth,
+    strokeDasharray: dash,
+    vectorEffect: "non-scaling-stroke" as const,
+  };
+  if (kind === "hexagon") {
+    return <polygon points="30,3 90,3 117,40 90,77 30,77 3,40" {...p} />;
+  }
+  if (kind === "cylinder") {
+    return (
+      <g>
+        <path d="M3,14 L3,66 A57,12 0 0 0 117,66 L117,14" {...p} />
+        <ellipse cx="60" cy="14" rx="57" ry="12" {...p} />
+      </g>
+    );
+  }
+  if (kind === "cloud") {
+    return (
+      <path
+        d="M28 66 C12 66 4 54 8 42 C10 33 18 28 26 29 C28 16 42 8 56 12 C64 4 82 6 88 18 C102 16 114 26 112 40 C118 50 110 66 94 66 Z"
+        {...p}
+      />
+    );
+  }
+  return <polygon points="60,3 117,40 60,77 3,40" {...p} />;
+}
+
+const SVG_SHAPES: InfraNodeKind[] = ["diamond", "hexagon", "cylinder", "cloud"];
+const SHAPE_DEFAULT_COLOR: Record<string, string> = {
+  diamond: "#f59e0b",
+  hexagon: "#a855f7",
+  cylinder: "#10b981",
+  cloud: "#38bdf8",
+};
+
 function defaultZIndex(kind?: InfraNodeKind): number {
   if (kind === "group") return -1;
   if (kind === "text") return 5;
@@ -167,11 +222,12 @@ function defaultZIndex(kind?: InfraNodeKind): number {
 
 function textStyles(item: InfraNodeItem) {
   const kind = item.nodeKind || "service";
-  const base = kind === "group" ? 11 : kind === "diamond" ? 11 : 12;
-  const subBase = kind === "diamond" ? 9 : 10;
+  const isShape = kind === "diamond" || kind === "hexagon" || kind === "cylinder" || kind === "cloud";
+  const base = kind === "group" ? 11 : isShape ? 11 : 12;
+  const subBase = isShape ? 9 : 10;
   const defWeight = kind === "group" ? 700 : kind === "text" ? 500 : 600;
   const defAlign: "left" | "center" | "right" =
-    kind === "box" || kind === "pill" || kind === "diamond" ? "center" : "left";
+    kind === "box" || kind === "pill" || isShape || kind === "image" ? "center" : "left";
   const size = item.fontSize ?? base;
   const common = {
     fontStyle: item.italic ? "italic" : "normal",
@@ -310,8 +366,47 @@ function toFlowNode(
     };
   }
 
-  if (item.nodeKind === "diamond") {
-    const color = item.color || "#f59e0b";
+  if (item.nodeKind === "image") {
+    return {
+      id: item.id,
+      position: { x: item.x, y: item.y },
+      type: "infra",
+      width: item.width ?? 80,
+      height: item.height ?? 80,
+      zIndex: z,
+      sourcePosition: Position.Right,
+      targetPosition: Position.Left,
+      data: {
+        item,
+        label: (
+          <div className="flex flex-col items-center w-full h-full">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={item.imageSrc}
+              alt={item.label}
+              draggable={false}
+              className="flex-1 min-h-0 w-full object-contain pointer-events-none"
+            />
+            {item.label && (
+              <div className="text-zinc-200 w-full" style={{ ...ts.title, textAlign: item.align ?? "center" }}>
+                {item.label}
+              </div>
+            )}
+          </div>
+        ),
+      },
+      style: {
+        background: "transparent",
+        border: isSelected ? "1.5px dashed #10b981" : "1.5px solid transparent",
+        boxShadow: "none",
+        padding: 2,
+        cursor: "grab",
+      },
+    };
+  }
+
+  if (item.nodeKind && SVG_SHAPES.includes(item.nodeKind)) {
+    const color = item.color || SHAPE_DEFAULT_COLOR[item.nodeKind] || "#f59e0b";
     return {
       id: item.id,
       position: { x: item.x, y: item.y },
@@ -331,12 +426,12 @@ function toFlowNode(
               preserveAspectRatio="none"
               aria-hidden="true"
             >
-              <polygon
-                points="60,3 117,40 60,77 3,40"
+              <ShapeEl
+                kind={item.nodeKind}
                 fill={item.fill ?? "var(--color-zinc-900)"}
                 stroke={color}
                 strokeWidth={isSelected ? 3 : item.borderWidth ?? 2}
-                strokeDasharray={
+                dash={
                   item.borderStyle === "dashed"
                     ? "6 4"
                     : item.borderStyle === "dotted"
@@ -496,12 +591,21 @@ function toFlowEdge(e: InfraEdgeItem): Edge {
       dashed: Boolean(e.dashed),
       color,
       fontSize: e.fontSize,
+      thickness: e.thickness,
+      startArrow: e.startArrow,
+      endArrow: e.endArrow,
       edgeType: e.edgeType || "smoothstep",
     },
-    markerEnd: { type: MarkerType.ArrowClosed, color },
+    markerEnd:
+      e.endArrow === false
+        ? undefined
+        : { type: MarkerType.ArrowClosed, color },
+    markerStart: e.startArrow
+      ? { type: MarkerType.ArrowClosed, color }
+      : undefined,
     style: {
       stroke: color,
-      strokeWidth: 1.8,
+      strokeWidth: e.thickness ?? 1.8,
       strokeDasharray: e.dashed ? "5 4" : undefined,
     },
     labelStyle: { fill: "#f8fafc", fontSize: e.fontSize ?? 10, fontFamily: "monospace" },
@@ -523,6 +627,7 @@ export function InfraDiagramBuilder() {
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [showMermaid, setShowMermaid] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const imageRef = useRef<HTMLInputElement>(null);
   const [snap, setSnap] = useState(true);
   const importRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -637,6 +742,9 @@ export function InfraDiagramBuilder() {
         dashed?: boolean;
         color?: string;
         fontSize?: number;
+        thickness?: number;
+        startArrow?: boolean;
+        endArrow?: boolean;
         edgeType?: "smoothstep" | "default";
       };
       return {
@@ -647,6 +755,9 @@ export function InfraDiagramBuilder() {
         dashed: Boolean(d?.dashed),
         color: d?.color,
         fontSize: d?.fontSize,
+        thickness: d?.thickness,
+        startArrow: d?.startArrow,
+        endArrow: d?.endArrow,
         edgeType: d?.edgeType || "smoothstep",
       };
     });
@@ -672,10 +783,18 @@ export function InfraDiagramBuilder() {
     [currentItems]
   );
 
-  const runExport = (kind: "png" | "svg" | "drawio" | "json" | "mermaid") => {
+  const runExport = (
+    kind: "png" | "pngLight" | "svg" | "drawio" | "json" | "mermaid"
+  ) => {
     setShowExport(false);
     const { nodeItems, edgeItems } = currentItems;
-    if (kind === "png" && canvasRef.current) {
+    if (kind === "pngLight" && canvasRef.current) {
+      void exportElementAsPng(
+        canvasRef.current,
+        "cloud-infra-diagram-white.png",
+        "#ffffff"
+      );
+    } else if (kind === "png" && canvasRef.current) {
       void exportElementAsPng(canvasRef.current, "cloud-infra-diagram.png");
     } else if (kind === "svg" && canvasRef.current) {
       void exportElementAsSvg(canvasRef.current, "cloud-infra-diagram.svg");
@@ -694,6 +813,41 @@ export function InfraDiagramBuilder() {
     } else if (kind === "mermaid") {
       downloadTextFile(mermaidCode, "cloud-infra-diagram.mmd");
     }
+  };
+
+  const addImageNode = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 400_000) {
+      window.alert("Image too large (max 400 KB). Use a smaller SVG/PNG.");
+      return;
+    }
+    const src = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsDataURL(file);
+    });
+    pushHistory();
+    nextIdRef.current += 1;
+    const id = `node_${nextIdRef.current}`;
+    const item: InfraNodeItem = {
+      id,
+      label: file.name.replace(/\.[^.]+$/, ""),
+      subtitle: "",
+      vendor: "common",
+      nodeKind: "image",
+      imageSrc: src,
+      width: 80,
+      height: 90,
+      zIndex: 10,
+      x: 140,
+      y: 100,
+    };
+    setNodes((prev) => [
+      ...prev.map((n) => ({ ...n, selected: false })),
+      { ...toFlowNode(item, true), selected: true },
+    ]);
+    setSelectedId(id);
+    setSelectedEdgeId(null);
   };
 
   const importJson = async (file: File | undefined) => {
@@ -1011,6 +1165,9 @@ export function InfraDiagramBuilder() {
     dashed?: boolean;
     color?: string;
     fontSize?: number;
+    thickness?: number;
+    startArrow?: boolean;
+    endArrow?: boolean;
     edgeType?: "smoothstep" | "default";
   }) => {
     if (!selectedEdgeId) return;
@@ -1026,6 +1183,9 @@ export function InfraDiagramBuilder() {
           dashed?: boolean;
           color?: string;
           fontSize?: number;
+          thickness?: number;
+          startArrow?: boolean;
+          endArrow?: boolean;
           edgeType?: "smoothstep" | "default";
         };
         const nextLabel =
@@ -1042,6 +1202,9 @@ export function InfraDiagramBuilder() {
           dashed: patch.dashed ?? Boolean(curData?.dashed),
           color: patch.color ?? curData?.color ?? "#94a3b8",
           fontSize: patch.fontSize ?? curData?.fontSize,
+          thickness: patch.thickness ?? curData?.thickness,
+          startArrow: patch.startArrow ?? curData?.startArrow,
+          endArrow: patch.endArrow ?? curData?.endArrow,
           edgeType: patch.edgeType ?? curData?.edgeType ?? "smoothstep",
         });
       })
@@ -1214,6 +1377,41 @@ export function InfraDiagramBuilder() {
                 <Diamond className="w-3 h-3 text-amber-400" />
                 + Diamond
               </button>
+              {(
+                [
+                  ["cylinder", "Database", "Data Store", Database, "text-emerald-400"],
+                  ["hexagon", "Hexagon", "Service", Hexagon, "text-purple-400"],
+                  ["cloud", "Cloud", "Internet", Cloud, "text-sky-400"],
+                ] as const
+              ).map(([kind, label, sub, Icon, tone]) => (
+                <button
+                  key={kind}
+                  type="button"
+                  onClick={() => addCustomItem(kind, label, sub)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-200 cursor-pointer"
+                >
+                  <Icon className={`w-3 h-3 ${tone}`} />+ {label}
+                </button>
+              ))}
+              <input
+                ref={imageRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  void addImageNode(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => imageRef.current?.click()}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-200 cursor-pointer"
+                title="Import your own SVG/PNG icon (e.g. official AWS/Azure/GCP icons)"
+              >
+                <ImagePlus className="w-3 h-3 text-amber-400" />
+                My Icon
+              </button>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -1283,6 +1481,7 @@ export function InfraDiagramBuilder() {
                     {(
                       [
                         ["png", "PNG image (2x)"],
+                        ["pngLight", "PNG (white background)"],
                         ["svg", "SVG vector"],
                         ["drawio", "draw.io (.drawio)"],
                         ["json", "JSON (re-importable)"],
@@ -1561,7 +1760,7 @@ export function InfraDiagramBuilder() {
                 </label>
                 </>
               )}
-              {!selectedItem.labelBelow && (
+              {!selectedItem.labelBelow && selectedItem.nodeKind !== "image" && (
                 <>
                   <label className="flex items-center gap-1 text-[10px] text-zinc-400">
                     Fill
@@ -1679,6 +1878,47 @@ export function InfraDiagramBuilder() {
                 title="Arrow label font size"
                 className="px-1 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-200 w-12 font-mono text-center"
               />
+              <select
+                value={
+                  (selectedEdge.data as { thickness?: number })?.thickness ?? 1.8
+                }
+                onChange={(e) =>
+                  updateSelectedEdge({ thickness: Number(e.target.value) })
+                }
+                title="Arrow thickness"
+                className="px-1 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-200 text-[11px]"
+              >
+                <option value={1}>Thin</option>
+                <option value={1.8}>Normal</option>
+                <option value={3}>Thick</option>
+                <option value={4.5}>Heavy</option>
+              </select>
+              <button
+                type="button"
+                onClick={() =>
+                  updateSelectedEdge({
+                    startArrow: !(selectedEdge.data as { startArrow?: boolean })
+                      ?.startArrow,
+                  })
+                }
+                className="px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-300 cursor-pointer"
+                title="Toggle arrowhead at the start"
+              >
+                ◀ Start
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateSelectedEdge({
+                    endArrow:
+                      (selectedEdge.data as { endArrow?: boolean })?.endArrow === false,
+                  })
+                }
+                className="px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-300 cursor-pointer"
+                title="Toggle arrowhead at the end"
+              >
+                End ▶
+              </button>
               <input
                 type="text"
                 value={

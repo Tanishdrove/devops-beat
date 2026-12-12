@@ -7,7 +7,17 @@ export interface InfraPaletteItem {
   subtitle: string;
 }
 
-export type InfraNodeKind = "service" | "group" | "text" | "box" | "pill" | "diamond";
+export type InfraNodeKind =
+  | "service"
+  | "group"
+  | "text"
+  | "box"
+  | "pill"
+  | "diamond"
+  | "cylinder"
+  | "hexagon"
+  | "cloud"
+  | "image";
 
 export interface InfraNodeItem {
   id: string;
@@ -26,6 +36,7 @@ export interface InfraNodeItem {
   align?: "left" | "center" | "right";
   iconSize?: number;
   labelBelow?: boolean;
+  imageSrc?: string;
   fill?: string;
   borderStyle?: "solid" | "dashed" | "dotted";
   borderWidth?: number;
@@ -42,6 +53,9 @@ export interface InfraEdgeItem {
   dashed?: boolean;
   color?: string;
   fontSize?: number;
+  thickness?: number;
+  startArrow?: boolean;
+  endArrow?: boolean;
   edgeType?: "smoothstep" | "default";
 }
 
@@ -384,6 +398,28 @@ export function exportInfraToDrawioXml(
       h = n.height ?? 90;
       const stroke = n.color || "#f59e0b";
       style = `rhombus;whiteSpace=wrap;html=1;fillColor=#18181b;strokeColor=${stroke};fontColor=#f4f4f5;strokeWidth=2;`;
+    } else if (
+      n.nodeKind === "cylinder" ||
+      n.nodeKind === "hexagon" ||
+      n.nodeKind === "cloud"
+    ) {
+      w = n.width ?? 120;
+      h = n.height ?? 80;
+      const stroke = n.color || "#38bdf8";
+      const shape =
+        n.nodeKind === "cylinder"
+          ? "shape=cylinder3;boundedLbl=1;"
+          : n.nodeKind === "hexagon"
+          ? "shape=hexagon;perimeter=hexagonPerimeter2;"
+          : "ellipse;shape=cloud;";
+      style = `${shape}whiteSpace=wrap;html=1;fillColor=#18181b;strokeColor=${stroke};fontColor=#f4f4f5;strokeWidth=2;`;
+    } else if (n.nodeKind === "image" && n.imageSrc) {
+      w = n.width ?? 80;
+      h = n.height ?? 90;
+      style = `shape=image;verticalLabelPosition=bottom;verticalAlign=top;imageAspect=1;aspect=fixed;html=1;fontColor=#e4e4e7;image=${n.imageSrc.replace(
+        ";base64",
+        ""
+      )};`;
     } else if (n.nodeKind === "box") {
       w = n.width ?? 170;
       h = n.height ?? 76;
@@ -436,7 +472,11 @@ export function exportInfraToDrawioXml(
       const edgeStyle =
         e.edgeType === "default" ? "curved=1;" : "edgeStyle=orthogonalEdgeStyle;rounded=1;";
       const dashed = e.dashed ? "dashed=1;" : "";
-      const style = `${edgeStyle}${dashed}orthogonalLoop=1;jettySize=auto;html=1;strokeColor=${stroke};fontColor=#e4e4e7;strokeWidth=2;`;
+      const arrows = `${e.endArrow === false ? "endArrow=none;" : ""}${
+        e.startArrow ? "startArrow=classic;" : ""
+      }`;
+      const width = `strokeWidth=${e.thickness ?? 2};`;
+      const style = `${edgeStyle}${dashed}${arrows}orthogonalLoop=1;jettySize=auto;html=1;strokeColor=${stroke};fontColor=#e4e4e7;${width}`;
       return `        <mxCell id="${eid}" value="${escapeXml(
         e.label || ""
       )}" style="${style}" edge="1" parent="1" source="${src}" target="${tgt}">\n          <mxGeometry relative="1" as="geometry" />\n        </mxCell>`;
