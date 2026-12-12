@@ -25,6 +25,8 @@ export interface InfraNodeItem {
   textColor?: string;
   align?: "left" | "center" | "right";
   iconSize?: number;
+  labelBelow?: boolean;
+  iconId?: string;
   x: number;
   y: number;
 }
@@ -36,6 +38,7 @@ export interface InfraEdgeItem {
   label?: string;
   dashed?: boolean;
   color?: string;
+  fontSize?: number;
   edgeType?: "smoothstep" | "default";
 }
 

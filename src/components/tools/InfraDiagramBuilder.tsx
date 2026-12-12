@@ -96,12 +96,30 @@ const VENDOR_STYLE: Record<
   },
 };
 
-function InfraNode({ data, selected }: NodeProps) {
+const InfraEditContext = React.createContext<{
+  renameNode: (id: string, label: string) => void;
+}>({ renameNode: () => {} });
+
+function InfraNode({ id, data, selected }: NodeProps) {
+  const { renameNode } = React.useContext(InfraEditContext);
+  const [editing, setEditing] = useState(false);
   const item = (data as { item?: InfraNodeItem }).item;
   const isGroup = item?.nodeKind === "group";
   const isText = item?.nodeKind === "text";
+
+  const commit = (value: string) => {
+    setEditing(false);
+    if (value !== item?.label) renameNode(id, value);
+  };
+
   return (
-    <>
+    <div
+      style={{ display: "contents" }}
+      onDoubleClick={(e) => {
+        e.stopPropagation();
+        setEditing(true);
+      }}
+    >
       <NodeResizer
         isVisible={selected}
         minWidth={isText ? 60 : 80}
@@ -112,7 +130,20 @@ function InfraNode({ data, selected }: NodeProps) {
       {!isGroup && <Handle type="target" position={Position.Left} />}
       {(data as { label?: React.ReactNode }).label}
       {!isGroup && <Handle type="source" position={Position.Right} />}
-    </>
+      {editing && (
+        <input
+          autoFocus
+          defaultValue={item?.label ?? ""}
+          onFocus={(e) => e.target.select()}
+          onBlur={(e) => commit(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commit((e.target as HTMLInputElement).value);
+            if (e.key === "Escape") setEditing(false);
+          }}
+          className="nodrag nopan absolute left-1 right-1 top-1 z-50 rounded border border-emerald-400 bg-zinc-950 px-1.5 py-0.5 text-xs text-zinc-100 outline-none"
+        />
+      )}
+    </div>
   );
 }
 
@@ -317,6 +348,60 @@ function toFlowNode(
     };
   }
 
+  if (item.labelBelow) {
+    const size = item.iconSize ?? 44;
+    return {
+      id: item.id,
+      position: { x: item.x, y: item.y },
+      type: "infra",
+      width: item.width ?? 110,
+      height: item.height,
+      zIndex: z,
+      sourcePosition: Position.Right,
+      targetPosition: Position.Left,
+      data: {
+        item,
+        label: (
+          <div className="flex flex-col items-center gap-1 w-full">
+            <span
+              className="inline-flex shrink-0"
+              style={{ width: size, height: size }}
+            >
+              <CloudServiceIcon
+                id={iconId ?? item.iconId}
+                vendor={item.vendor}
+                label={item.label}
+                className="w-full h-full"
+              />
+            </span>
+            <div
+              className="text-zinc-100"
+              style={{ ...ts.title, textAlign: item.align ?? "center" }}
+            >
+              {item.label}
+            </div>
+            {item.subtitle && (
+              <div
+                className="text-zinc-400"
+                style={{ ...ts.sub, textAlign: item.align ?? "center" }}
+              >
+                {item.subtitle}
+              </div>
+            )}
+          </div>
+        ),
+      },
+      style: {
+        borderRadius: 10,
+        padding: "6px",
+        background: "transparent",
+        border: isSelected ? "1.5px dashed #10b981" : "1.5px solid transparent",
+        boxShadow: "none",
+        cursor: "grab",
+      },
+    };
+  }
+
   const vs = VENDOR_STYLE[item.vendor];
   return {
     id: item.id,
@@ -341,7 +426,7 @@ function toFlowNode(
                 }}
               >
                 <CloudServiceIcon
-                  id={iconId}
+                  id={iconId ?? item.iconId}
                   vendor={item.vendor}
                   label={item.label}
                   className="w-full h-full"
@@ -388,6 +473,7 @@ function toFlowEdge(e: InfraEdgeItem): Edge {
     data: {
       dashed: Boolean(e.dashed),
       color,
+      fontSize: e.fontSize,
       edgeType: e.edgeType || "smoothstep",
     },
     markerEnd: { type: MarkerType.ArrowClosed, color },
@@ -396,7 +482,7 @@ function toFlowEdge(e: InfraEdgeItem): Edge {
       strokeWidth: 1.8,
       strokeDasharray: e.dashed ? "5 4" : undefined,
     },
-    labelStyle: { fill: "#f8fafc", fontSize: 10, fontFamily: "monospace" },
+    labelStyle: { fill: "#f8fafc", fontSize: e.fontSize ?? 10, fontFamily: "monospace" },
     labelBgStyle: { fill: "#0f172a", fillOpacity: 0.9 },
   };
 }
@@ -415,6 +501,7 @@ export function InfraDiagramBuilder() {
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [showMermaid, setShowMermaid] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [snap, setSnap] = useState(true);
   const importRef = useRef<HTMLInputElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const nextIdRef = useRef(200);
@@ -464,6 +551,7 @@ export function InfraDiagramBuilder() {
       const d = e.data as {
         dashed?: boolean;
         color?: string;
+        fontSize?: number;
         edgeType?: "smoothstep" | "default";
       };
       return {
@@ -473,6 +561,7 @@ export function InfraDiagramBuilder() {
         label: typeof e.label === "string" ? e.label : undefined,
         dashed: Boolean(d?.dashed),
         color: d?.color,
+        fontSize: d?.fontSize,
         edgeType: d?.edgeType || "smoothstep",
       };
     });
@@ -576,6 +665,7 @@ export function InfraDiagramBuilder() {
           ? "#f59e0b"
           : undefined,
       zIndex: defaultZIndex(nodeKind),
+      iconId,
       x: 120 + (nodes.length % 4) * 50,
       y: 80 + (nodes.length % 4) * 45,
     };
@@ -613,11 +703,10 @@ export function InfraDiagramBuilder() {
     [edges, selectedEdgeId]
   );
 
-  const updateSelectedNode = (patch: Partial<InfraNodeItem>) => {
-    if (!selectedId) return;
+  const patchNode = (id: string, patch: Partial<InfraNodeItem>) => {
     setNodes((prev) =>
       prev.map((n) => {
-        if (n.id !== selectedId) return n;
+        if (n.id !== id) return n;
         const raw = (n.data as { item?: InfraNodeItem })?.item;
         const nextItem: InfraNodeItem = {
           ...raw,
@@ -639,6 +728,26 @@ export function InfraDiagramBuilder() {
     );
   };
 
+  const updateSelectedNode = (patch: Partial<InfraNodeItem>) => {
+    if (selectedId) patchNode(selectedId, patch);
+  };
+
+  const renameNode = (id: string, label: string) => patchNode(id, { label });
+
+  const duplicateSelectedNode = () => {
+    if (!selectedItem) return;
+    nextIdRef.current += 1;
+    const id = `node_${nextIdRef.current}`;
+    setNodes((prev) => [
+      ...prev,
+      toFlowNode(
+        { ...selectedItem, id, x: selectedItem.x + 30, y: selectedItem.y + 30 },
+        true
+      ),
+    ]);
+    setSelectedId(id);
+  };
+
   const deleteSelectedNode = () => {
     if (!selectedId) return;
     setNodes((prev) => prev.filter((n) => n.id !== selectedId));
@@ -652,6 +761,7 @@ export function InfraDiagramBuilder() {
     label?: string;
     dashed?: boolean;
     color?: string;
+    fontSize?: number;
     edgeType?: "smoothstep" | "default";
   }) => {
     if (!selectedEdgeId) return;
@@ -661,6 +771,7 @@ export function InfraDiagramBuilder() {
         const curData = e.data as {
           dashed?: boolean;
           color?: string;
+          fontSize?: number;
           edgeType?: "smoothstep" | "default";
         };
         const nextLabel =
@@ -676,6 +787,7 @@ export function InfraDiagramBuilder() {
           label: nextLabel || undefined,
           dashed: patch.dashed ?? Boolean(curData?.dashed),
           color: patch.color ?? curData?.color ?? "#94a3b8",
+          fontSize: patch.fontSize ?? curData?.fontSize,
           edgeType: patch.edgeType ?? curData?.edgeType ?? "smoothstep",
         });
       })
@@ -856,6 +968,17 @@ export function InfraDiagramBuilder() {
                 <Code2 className="w-3 h-3" />
                 {showMermaid ? "Hide Mermaid" : "Mermaid"}
               </button>
+              <button
+                type="button"
+                onClick={() => setSnap((v) => !v)}
+                className={cn(
+                  "inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 text-[11px] cursor-pointer",
+                  snap ? "bg-zinc-700 text-white" : "bg-zinc-950 text-zinc-300"
+                )}
+                title="Snap to 10px grid"
+              >
+                Snap {snap ? "On" : "Off"}
+              </button>
               <input
                 ref={importRef}
                 type="file"
@@ -911,8 +1034,11 @@ export function InfraDiagramBuilder() {
           </div>
 
           <div ref={canvasRef} className="flex-1 bg-zinc-950">
+            <InfraEditContext.Provider value={{ renameNode }}>
             <ReactFlow
               nodes={nodes}
+              snapToGrid={snap}
+              snapGrid={[10, 10]}
               nodeTypes={nodeTypes}
               edges={edges}
               onNodesChange={onNodesChange}
@@ -936,6 +1062,7 @@ export function InfraDiagramBuilder() {
               <Background color="#27272a" gap={18} />
               <Controls />
             </ReactFlow>
+            </InfraEditContext.Provider>
           </div>
 
           {selectedItem && (
@@ -1069,6 +1196,22 @@ export function InfraDiagramBuilder() {
                 />
               </div>
               {(!selectedItem.nodeKind || selectedItem.nodeKind === "service") && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSelectedNode({ labelBelow: !selectedItem.labelBelow })
+                    }
+                    className={cn(
+                      "px-2 py-1 rounded-md border border-zinc-800 text-[11px] cursor-pointer",
+                      selectedItem.labelBelow
+                        ? "bg-zinc-700 text-white"
+                        : "bg-zinc-950 text-zinc-300"
+                    )}
+                    title="Draw.io style: big icon with label below"
+                  >
+                    Label below
+                  </button>
                 <label className="flex items-center gap-1 text-[10px] text-zinc-400">
                   Icon
                   <input
@@ -1082,6 +1225,7 @@ export function InfraDiagramBuilder() {
                     className="w-16"
                   />
                 </label>
+                </>
               )}
               {(selectedItem.nodeKind === "group" ||
                 selectedItem.nodeKind === "box" ||
@@ -1125,6 +1269,15 @@ export function InfraDiagramBuilder() {
               </div>
               <button
                 type="button"
+                onClick={duplicateSelectedNode}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-300 cursor-pointer"
+                title="Duplicate"
+              >
+                <Plus className="w-3 h-3" />
+                Duplicate
+              </button>
+              <button
+                type="button"
                 onClick={deleteSelectedNode}
                 className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-rose-500/15 border border-rose-500/30 text-rose-300 cursor-pointer"
               >
@@ -1137,6 +1290,21 @@ export function InfraDiagramBuilder() {
           {selectedEdge && (
             <div className="border-t border-zinc-800 bg-zinc-900/95 px-3.5 py-2.5 flex flex-wrap items-center gap-2 text-xs">
               <span className="text-zinc-400 font-medium">Arrow:</span>
+              <input
+                type="number"
+                min={7}
+                max={32}
+                value={
+                  (selectedEdge.data as { fontSize?: number })?.fontSize ?? 10
+                }
+                onChange={(e) =>
+                  updateSelectedEdge({
+                    fontSize: Math.min(32, Math.max(7, Number(e.target.value) || 10)),
+                  })
+                }
+                title="Arrow label font size"
+                className="px-1 py-1 rounded-md border border-zinc-800 bg-zinc-950 text-zinc-200 w-12 font-mono text-center"
+              />
               <input
                 type="text"
                 value={
