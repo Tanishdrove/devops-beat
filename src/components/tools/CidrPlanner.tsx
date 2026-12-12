@@ -10,7 +10,7 @@ import {
   type Node,
   type Edge,
 } from "@xyflow/react";
-import { Network, AlertCircle, Globe, Shield, Code2, List, Plus, Trash2, Wand2, ImageDown } from "lucide-react";
+import { Network, AlertCircle, Globe, Shield, Code2, List, Plus, Trash2, Wand2, ImageDown, RotateCcw } from "lucide-react";
 import { exportElementAsPng } from "@/lib/exportImage";
 import {
   planVpcSubnets,
@@ -337,6 +337,61 @@ export function CidrPlanner() {
     [disabledSubnets]
   );
 
+  const allocatedIps = useMemo(() => {
+    return plan.subnets
+      .filter((s) => !disabledSet.has(s.name))
+      .reduce((acc, s) => {
+        const prefix = Number(s.cidr.split("/")[1]);
+        return acc + (Number.isFinite(prefix) ? Math.pow(2, 32 - prefix) : 0);
+      }, 0);
+  }, [plan.subnets, disabledSet]);
+
+  const utilizationPct =
+    plan.info.valid && plan.info.totalIps > 0
+      ? Math.min(100, Math.round((allocatedIps / plan.info.totalIps) * 100))
+      : 0;
+
+  const applyScenarioPreset = (preset: "web" | "k8s" | "startup") => {
+    setDisabledSubnets([]);
+    setSelectedSubnetName(null);
+    setEnableIgw(true);
+    if (preset === "web") {
+      setVpcCidr("10.0.0.0/16");
+      setAzCount(3);
+      setOffset(4);
+      setEnableNat(true);
+      setCustomSubnets([]);
+    } else if (preset === "k8s") {
+      setVpcCidr("10.10.0.0/16");
+      setAzCount(3);
+      setOffset(4);
+      setEnableNat(true);
+      setCustomSubnets([
+        {
+          name: "k8s-pods",
+          tier: "Private",
+          az: cloud === "aws" ? "az-a" : "region-primary",
+          cidr: "10.10.160.0/19",
+        },
+      ]);
+    } else {
+      setVpcCidr("10.20.0.0/20");
+      setAzCount(2);
+      setOffset(4);
+      setEnableNat(false);
+      setCustomSubnets([]);
+    }
+  };
+
+  const handleReset = () => {
+    setDisabledSubnets([]);
+    setCustomSubnets([]);
+    setSelectedSubnetName(null);
+    setEnableIgw(true);
+    setEnableNat(true);
+    setCustomError(null);
+  };
+
   const graph = useMemo(
     () =>
       buildNetworkGraph(
@@ -398,17 +453,38 @@ export function CidrPlanner() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {["10.0.0.0/16", "172.16.0.0/16", "192.168.0.0/20"].map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => setVpcCidr(preset)}
-              className="px-2.5 py-1.5 text-xs font-mono rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
-            >
-              {preset}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[11px] text-zinc-500">Scenario:</span>
+          <button
+            type="button"
+            onClick={() => applyScenarioPreset("web")}
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+          >
+            3-Tier Web
+          </button>
+          <button
+            type="button"
+            onClick={() => applyScenarioPreset("k8s")}
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+          >
+            EKS / AKS Cluster
+          </button>
+          <button
+            type="button"
+            onClick={() => applyScenarioPreset("startup")}
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+          >
+            Startup /20
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 transition-colors cursor-pointer"
+            title="Reset custom & disabled subnets"
+          >
+            <RotateCcw className="w-3 h-3" />
+            Reset
+          </button>
         </div>
       </div>
 
@@ -481,6 +557,26 @@ export function CidrPlanner() {
             </span>
           </div>
         </div>
+
+        {plan.info.valid && (
+          <div className="space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-mono text-zinc-400">
+              <span>
+                IP Space Allocated: {allocatedIps.toLocaleString()} /{" "}
+                {plan.info.totalIps.toLocaleString()} ({utilizationPct}%)
+              </span>
+              <span className="text-emerald-300">
+                {Math.max(0, plan.info.totalIps - allocatedIps).toLocaleString()} free
+              </span>
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-zinc-950 overflow-hidden border border-zinc-800">
+              <div
+                className="h-full bg-emerald-500 transition-all"
+                style={{ width: `${utilizationPct}%` }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Add Custom Subnet Bar */}
         <form
