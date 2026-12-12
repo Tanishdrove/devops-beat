@@ -16,7 +16,19 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "DevOps Beat — Privacy-First DevOps Workbench",
   description:
-    "Zero-knowledge .env & secret sharer, CI/CD pipeline converter & DAG visualizer, Dockerfile best-practice analyzer, and Kubernetes/Helm manifest linter.",
+    "Zero-knowledge .env & secret sharer, 5-platform CI/CD converter & DAG visualizer, Dockerfile analyzer, K8s/Helm linter, Cron debugger, and multi-cloud VPC CIDR planner.",
+  openGraph: {
+    title: "DevOps Beat — Privacy-First DevOps Workbench",
+    description:
+      "6-in-1 client-side DevOps toolkit: Zero-knowledge secret sharing, CI/CD DAG studio, Dockerfile & K8s linters, Cron debugger, and VPC CIDR topology planner.",
+    type: "website",
+  },
+  twitter: {
+    card: "summary",
+    title: "DevOps Beat — Privacy-First DevOps Workbench",
+    description:
+      "6-in-1 client-side DevOps toolkit: Zero-knowledge secret sharing, CI/CD DAG studio, Dockerfile & K8s linters, Cron debugger, and VPC CIDR topology planner.",
+  },
 };
 
 export default function RootLayout({

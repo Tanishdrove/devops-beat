@@ -307,3 +307,60 @@ export function lintKubernetesManifest(
 
   return { resources, findings, score, grade, isHelmTemplate: isHelm };
 }
+
+export function autoFixKubernetesManifest(input: string): string {
+  if (!input.trim()) return input;
+  const { isHelm } = sanitizeHelmTemplate(input);
+  if (isHelm) {
+    // Minimal safe text-level fixes for Helm templates
+    return input
+      .replace(/apiVersion:\s*apps\/v1beta[12]/g, "apiVersion: apps/v1")
+      .replace(/apiVersion:\s*extensions\/v1beta1/g, "apiVersion: apps/v1");
+  }
+
+  try {
+    const docs = yaml.loadAll(input).filter((d) => d && typeof d === "object");
+    const patched = docs.map((rawDoc) => {
+      const doc = structuredClone(rawDoc) as K8sDoc & Record<string, unknown>;
+      if (
+        doc.apiVersion === "apps/v1beta1" ||
+        doc.apiVersion === "apps/v1beta2" ||
+        (doc.apiVersion === "extensions/v1beta1" && doc.kind === "Deployment")
+      ) {
+        doc.apiVersion = "apps/v1";
+      }
+      if (doc.apiVersion === "networking.k8s.io/v1beta1") {
+        doc.apiVersion = "networking.k8s.io/v1";
+      }
+
+      const podSpec = doc.spec?.template?.spec || doc.spec;
+      if (!podSpec) return doc;
+
+      if (!podSpec.securityContext) podSpec.securityContext = {};
+      podSpec.securityContext.runAsNonRoot = true;
+
+      for (const c of podSpec.containers || []) {
+        if (c.image && c.image.endsWith(":latest")) {
+          c.image = c.image.replace(/:latest$/, ":1.0.0");
+        }
+        if (!c.securityContext) c.securityContext = {};
+        c.securityContext.allowPrivilegeEscalation = false;
+        c.securityContext.readOnlyRootFilesystem = true;
+        c.securityContext.runAsNonRoot = true;
+
+        if (!c.resources) c.resources = {};
+        if (!c.resources.requests) {
+          c.resources.requests = { cpu: "100m", memory: "128Mi" };
+        }
+        if (!c.resources.limits) {
+          c.resources.limits = { cpu: "500m", memory: "256Mi" };
+        }
+      }
+      return doc;
+    });
+
+    return patched.map((d) => yaml.dump(d, { lineWidth: 100 })).join("---\n");
+  } catch {
+    return input;
+  }
+}

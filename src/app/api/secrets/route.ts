@@ -5,9 +5,46 @@ import type { EncryptedPayload } from "@/lib/crypto/secret";
 
 const ALLOWED_TTLS = new Set([900, 3600, 86400, 604800]); // 15m, 1h, 24h, 7d
 const ALLOWED_VIEWS = new Set([1, 3, 5]);
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX = 20;
+
+const globalForRate = globalThis as unknown as {
+  __devopsBeatRateLimit?: Map<string, { count: number; resetAt: number }>;
+};
+const rateStore =
+  globalForRate.__devopsBeatRateLimit ??
+  (globalForRate.__devopsBeatRateLimit = new Map());
+
+function checkRateLimit(ip: string): { allowed: boolean; retryAfter: number } {
+  const now = Date.now();
+  const entry = rateStore.get(ip);
+  if (!entry || entry.resetAt <= now) {
+    rateStore.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return { allowed: true, retryAfter: 0 };
+  }
+  if (entry.count >= RATE_LIMIT_MAX) {
+    return {
+      allowed: false,
+      retryAfter: Math.max(1, Math.ceil((entry.resetAt - now) / 1000)),
+    };
+  }
+  entry.count += 1;
+  return { allowed: true, retryAfter: 0 };
+}
 
 export async function POST(req: Request) {
   try {
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      req.headers.get("x-real-ip") ||
+      "local";
+    const rl = checkRateLimit(ip);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Rate limit exceeded. Please wait before creating more secrets." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfter) } }
+      );
+    }
     const body = (await req.json()) as {
       payload?: EncryptedPayload;
       ttlSeconds?: number;

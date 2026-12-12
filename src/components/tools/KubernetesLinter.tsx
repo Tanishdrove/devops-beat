@@ -10,7 +10,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
-import { lintKubernetesManifest, type PssProfile } from "@/lib/analyzers/kubernetes";
+import {
+  autoFixKubernetesManifest,
+  lintKubernetesManifest,
+  type PssProfile,
+} from "@/lib/analyzers/kubernetes";
 import type { Severity } from "@/lib/analyzers/dockerfile";
 import { cn } from "@/lib/utils";
 
@@ -97,6 +101,14 @@ export function KubernetesLinter() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCode(autoFixKubernetesManifest(code))}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 text-emerald-300 font-medium transition-colors cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            Apply Hardened Patch
+          </button>
           <select
             aria-label="Pod Security Standard profile"
             value={profile}

@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { analyzeDockerfile, autoFixDockerfile } from "@/lib/analyzers/dockerfile";
-import { lintKubernetesManifest } from "@/lib/analyzers/kubernetes";
+import {
+  autoFixKubernetesManifest,
+  lintKubernetesManifest,
+} from "@/lib/analyzers/kubernetes";
 import { parsePipeline, serializePipeline } from "@/lib/cicd/converter";
 import { analyzeCron } from "@/lib/tools/cron";
 import {
@@ -48,6 +51,24 @@ spec:
     expect(res.isHelmTemplate).toBe(true);
     expect(res.findings.some((f) => f.category === "Deprecation")).toBe(true);
     expect(res.findings.some((f) => f.title.includes(":latest"))).toBe(true);
+  });
+
+  it("autoFixKubernetesManifest upgrades apiVersion and injects securityContext", () => {
+    const manifest = `apiVersion: apps/v1beta1
+kind: Deployment
+metadata:
+  name: web
+spec:
+  template:
+    spec:
+      containers:
+        - name: web
+          image: nginx:latest`;
+    const fixed = autoFixKubernetesManifest(manifest);
+    expect(fixed).toContain("apiVersion: apps/v1");
+    expect(fixed).toContain("runAsNonRoot: true");
+    expect(fixed).toContain("allowPrivilegeEscalation: false");
+    expect(fixed).toContain("nginx:1.0.0");
   });
 });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -11,7 +11,8 @@ import {
   Position,
 } from "@xyflow/react";
 import dagre from "dagre";
-import { ArrowRightLeft, Clock, Flame, GitBranch, Code2, Plus, Search, ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowRightLeft, Clock, Flame, GitBranch, Code2, Plus, Search, ChevronDown, ChevronUp, ImageDown } from "lucide-react";
+import { exportElementAsPng } from "@/lib/exportImage";
 import { CodeEditor } from "@/components/CodeEditor";
 import {
   parsePipeline,
@@ -276,6 +277,7 @@ export function CicdStudio() {
   const [taskSearch, setTaskSearch] = useState("");
   const [taskCategory, setTaskCategory] = useState<AzureTaskCategory>("All");
   const [customTaskName, setCustomTaskName] = useState("");
+  const dagContainerRef = useRef<HTMLDivElement>(null);
 
   const filteredAzureTasks = useMemo(() => {
     const q = taskSearch.trim().toLowerCase();
@@ -524,6 +526,20 @@ export function CicdStudio() {
                   <Clock className="w-3.5 h-3.5" />
                   ~{ir.totalCriticalMinutes}m est.
                 </span>
+                {rightTab === "dag" && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      dagContainerRef.current &&
+                      exportElementAsPng(dagContainerRef.current, "cicd-dag.png")
+                    }
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-300 cursor-pointer"
+                    title="Export DAG as PNG"
+                  >
+                    <ImageDown className="w-3 h-3" />
+                    PNG
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -534,7 +550,7 @@ export function CicdStudio() {
             </div>
           ) : rightTab === "dag" ? (
             <div className="flex-1 flex flex-col bg-zinc-950/70">
-              <div className="flex-1">
+              <div ref={dagContainerRef} className="flex-1 bg-zinc-950">
                 <ReactFlow
                   nodes={graph.nodes}
                   edges={graph.edges}

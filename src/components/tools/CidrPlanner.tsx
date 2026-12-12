@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   ReactFlow,
   Background,
@@ -10,7 +10,8 @@ import {
   type Node,
   type Edge,
 } from "@xyflow/react";
-import { Network, AlertCircle, Globe, Shield, Code2, List, Plus, Trash2, Wand2 } from "lucide-react";
+import { Network, AlertCircle, Globe, Shield, Code2, List, Plus, Trash2, Wand2, ImageDown } from "lucide-react";
+import { exportElementAsPng } from "@/lib/exportImage";
 import {
   planVpcSubnets,
   suggestNextFreeCidr,
@@ -272,6 +273,7 @@ export function CidrPlanner() {
     null
   );
   const [rightTab, setRightTab] = useState<"terraform" | "table">("terraform");
+  const topologyRef = useRef<HTMLDivElement>(null);
 
   const plan = useMemo(
     () =>
@@ -550,16 +552,33 @@ export function CidrPlanner() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* Left: Interactive Topology Diagram */}
           <div className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[500px]">
-            <div className="px-4 py-2.5 border-b border-zinc-800 bg-zinc-900/80 flex items-center justify-between">
+            <div className="px-4 py-2.5 border-b border-zinc-800 bg-zinc-900/80 flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-zinc-200">
                 Interactive Network Topology
               </span>
-              <span className="text-[11px] text-zinc-400">
-                Click IGW, NAT, or any Subnet
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="hidden sm:inline text-[11px] text-zinc-400">
+                  Click IGW, NAT, or any Subnet
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    topologyRef.current &&
+                    exportElementAsPng(
+                      topologyRef.current,
+                      `${cloud}-vpc-topology.png`
+                    )
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-300 cursor-pointer"
+                  title="Export Topology as PNG"
+                >
+                  <ImageDown className="w-3 h-3" />
+                  PNG
+                </button>
+              </div>
             </div>
 
-            <div className="flex-1 bg-zinc-950/70">
+            <div ref={topologyRef} className="flex-1 bg-zinc-950">
               <ReactFlow
                 nodes={graph.nodes}
                 edges={graph.edges}
