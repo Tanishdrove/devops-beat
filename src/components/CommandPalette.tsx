@@ -10,6 +10,7 @@ import {
   CalendarClock,
   Network,
   GitCompare,
+  Home,
   SunMoon,
 } from "lucide-react";
 import type { ToolId } from "@/components/Navbar";
@@ -26,6 +27,13 @@ const COMMANDS: {
   action?: "theme";
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
+  {
+    id: "home",
+    label: "Home / Overview",
+    hint: "Alt+0 • All 7 tools & features",
+    tool: "home",
+    icon: Home,
+  },
   {
     id: "secrets",
     label: "Zero-Knowledge Secret Sharer",

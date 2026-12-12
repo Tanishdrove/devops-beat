@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
 export type ToolId =
+  | "home"
   | "secrets"
   | "cicd"
   | "dockerfile"
@@ -48,8 +49,13 @@ export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-zinc-800/90 bg-zinc-950">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        {/* Brand */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Brand (click to return to Overview) */}
+        <button
+          type="button"
+          onClick={() => onSelectTool("home")}
+          className="flex items-center gap-2.5 shrink-0 text-left cursor-pointer hover:opacity-90"
+          title="DevOps Beat Home / Overview"
+        >
           <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
             <Terminal className="w-4 h-4 text-emerald-400" />
           </div>
@@ -61,7 +67,7 @@ export function Navbar({ activeTool, onSelectTool }: NavbarProps) {
               Privacy-First Workbench
             </span>
           </div>
-        </div>
+        </button>
 
         {/* Tool Switcher */}
         <nav

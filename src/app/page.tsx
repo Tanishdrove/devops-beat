@@ -10,9 +10,11 @@ import { KubernetesLinter } from "@/components/tools/KubernetesLinter";
 import { CronDebugger } from "@/components/tools/CronDebugger";
 import { CidrPlanner } from "@/components/tools/CidrPlanner";
 import { TerraformPlanAnalyzer } from "@/components/tools/TerraformPlanAnalyzer";
+import { HomeOverview } from "@/components/HomeOverview";
 import { CommandPalette } from "@/components/CommandPalette";
 
 const VALID_TOOLS = new Set<ToolId>([
+  "home",
   "secrets",
   "cicd",
   "dockerfile",
@@ -26,19 +28,24 @@ function WorkbenchContent() {
   const searchParams = useSearchParams();
   const initialParam = searchParams.get("tool") as ToolId | null;
   const [activeTool, setActiveTool] = useState<ToolId>(
-    initialParam && VALID_TOOLS.has(initialParam) ? initialParam : "secrets"
+    initialParam && VALID_TOOLS.has(initialParam) ? initialParam : "home"
   );
 
   const handleSelectTool = (tool: ToolId) => {
     setActiveTool(tool);
-    window.history.replaceState(null, "", `/?tool=${tool}`);
+    window.history.replaceState(
+      null,
+      "",
+      tool === "home" ? "/" : `/?tool=${tool}`
+    );
   };
 
-  // Keyboard shortcuts: Alt+1..7 to switch tools instantly
+  // Keyboard shortcuts: Alt+0..7 to switch tools instantly
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey) return;
       const map: Record<string, ToolId> = {
+        "0": "home",
         "1": "secrets",
         "2": "cicd",
         "3": "dockerfile",
@@ -50,7 +57,11 @@ function WorkbenchContent() {
       if (map[e.key]) {
         e.preventDefault();
         setActiveTool(map[e.key]);
-        window.history.replaceState(null, "", `/?tool=${map[e.key]}`);
+        window.history.replaceState(
+          null,
+          "",
+          map[e.key] === "home" ? "/" : `/?tool=${map[e.key]}`
+        );
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -63,6 +74,7 @@ function WorkbenchContent() {
       <Navbar activeTool={activeTool} onSelectTool={handleSelectTool} />
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 py-6">
+        {activeTool === "home" && <HomeOverview onSelectTool={handleSelectTool} />}
         {activeTool === "secrets" && <SecretSharer />}
         {activeTool === "cicd" && <CicdStudio />}
         {activeTool === "dockerfile" && <DockerfileAnalyzer />}
