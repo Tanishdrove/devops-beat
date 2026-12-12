@@ -5,8 +5,11 @@ import {
   ReactFlow,
   Background,
   Controls,
+  Handle,
   MarkerType,
+  NodeResizer,
   Position,
+  type NodeProps,
   addEdge,
   useEdgesState,
   useNodesState,
@@ -93,6 +96,28 @@ const VENDOR_STYLE: Record<
   },
 };
 
+function InfraNode({ data, selected }: NodeProps) {
+  const item = (data as { item?: InfraNodeItem }).item;
+  const isGroup = item?.nodeKind === "group";
+  const isText = item?.nodeKind === "text";
+  return (
+    <>
+      <NodeResizer
+        isVisible={selected}
+        minWidth={isText ? 60 : 80}
+        minHeight={isText ? 24 : 40}
+        color="#10b981"
+        handleStyle={{ width: 9, height: 9, borderRadius: 2 }}
+      />
+      {!isGroup && <Handle type="target" position={Position.Left} />}
+      {(data as { label?: React.ReactNode }).label}
+      {!isGroup && <Handle type="source" position={Position.Right} />}
+    </>
+  );
+}
+
+const nodeTypes = { infra: InfraNode };
+
 function defaultZIndex(kind?: InfraNodeKind): number {
   if (kind === "group") return -1;
   if (kind === "text") return 5;
@@ -111,6 +136,9 @@ function toFlowNode(
     return {
       id: item.id,
       position: { x: item.x, y: item.y },
+      type: "infra",
+      width: item.width || 240,
+      height: item.height || 260,
       zIndex: z,
       draggable: true,
       selectable: true,
@@ -130,8 +158,6 @@ function toFlowNode(
         ),
       },
       style: {
-        width: item.width || 240,
-        height: item.height || 260,
         borderRadius: 12,
         padding: "8px 10px",
         background: `color-mix(in srgb, ${color} 6%, transparent)`,
@@ -148,6 +174,9 @@ function toFlowNode(
     return {
       id: item.id,
       position: { x: item.x, y: item.y },
+      type: "infra",
+      width: item.width,
+      height: item.height,
       zIndex: z,
       data: {
         item,
@@ -158,9 +187,7 @@ function toFlowNode(
         ),
       },
       style: {
-        width: "auto",
-        minWidth: 120,
-        maxWidth: 280,
+        minWidth: 60,
         borderRadius: 8,
         padding: "6px 10px",
         background: "var(--color-zinc-900)",
@@ -177,6 +204,9 @@ function toFlowNode(
     return {
       id: item.id,
       position: { x: item.x, y: item.y },
+      type: "infra",
+      width: item.width ?? 155,
+      height: item.height,
       zIndex: z,
       sourcePosition: Position.Right,
       targetPosition: Position.Left,
@@ -196,7 +226,9 @@ function toFlowNode(
         ),
       },
       style: {
-        width: 155,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
         borderRadius: item.nodeKind === "pill" ? 9999 : 10,
         padding: "10px 14px",
         background: "var(--color-zinc-900)",
@@ -212,16 +244,20 @@ function toFlowNode(
     return {
       id: item.id,
       position: { x: item.x, y: item.y },
+      type: "infra",
+      width: item.width ?? 112,
+      height: item.height ?? 80,
       zIndex: z,
       sourcePosition: Position.Right,
       targetPosition: Position.Left,
       data: {
         item,
         label: (
-          <div className="relative flex items-center justify-center w-28 h-20">
+          <div className="relative flex items-center justify-center w-full h-full">
             <svg
               viewBox="0 0 120 80"
               className="absolute inset-0 w-full h-full"
+              preserveAspectRatio="none"
               aria-hidden="true"
             >
               <polygon
@@ -256,6 +292,9 @@ function toFlowNode(
   return {
     id: item.id,
     position: { x: item.x, y: item.y },
+    type: "infra",
+    width: item.width ?? 175,
+    height: item.height,
     zIndex: z,
     sourcePosition: Position.Right,
     targetPosition: Position.Left,
@@ -291,7 +330,6 @@ function toFlowNode(
       ),
     },
     style: {
-      width: 175,
       borderRadius: 12,
       padding: "8px 10px",
       background: "var(--color-zinc-900)",
@@ -376,8 +414,8 @@ export function InfraDiagramBuilder() {
         subtitle: raw?.subtitle || "",
         vendor: raw?.vendor || "common",
         nodeKind: raw?.nodeKind || "service",
-        width: raw?.width,
-        height: raw?.height,
+        width: n.width ?? raw?.width,
+        height: n.height ?? raw?.height,
         color: raw?.color,
         zIndex: n.zIndex ?? raw?.zIndex,
         x: Math.round(n.position.x),
@@ -549,8 +587,8 @@ export function InfraDiagramBuilder() {
           subtitle: patch.subtitle ?? raw?.subtitle ?? "",
           vendor: raw?.vendor || "common",
           nodeKind: raw?.nodeKind || "service",
-          width: patch.width ?? raw?.width,
-          height: patch.height ?? raw?.height,
+          width: patch.width ?? n.width ?? raw?.width,
+          height: patch.height ?? n.height ?? raw?.height,
           color: patch.color ?? raw?.color,
           zIndex: patch.zIndex ?? n.zIndex ?? raw?.zIndex,
           x: n.position.x,
@@ -835,6 +873,7 @@ export function InfraDiagramBuilder() {
           <div ref={canvasRef} className="flex-1 bg-zinc-950">
             <ReactFlow
               nodes={nodes}
+              nodeTypes={nodeTypes}
               edges={edges}
               onNodesChange={onNodesChange}
               onEdgesChange={onEdgesChange}
