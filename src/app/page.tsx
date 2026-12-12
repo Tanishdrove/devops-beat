@@ -1,18 +1,53 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { Suspense, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Navbar, type ToolId } from "@/components/Navbar";
 import { SecretSharer } from "@/components/tools/SecretSharer";
 import { CicdStudio } from "@/components/tools/CicdStudio";
 import { DockerfileAnalyzer } from "@/components/tools/DockerfileAnalyzer";
 import { KubernetesLinter } from "@/components/tools/KubernetesLinter";
 
-export default function HomePage() {
-  const [activeTool, setActiveTool] = useState<ToolId>("secrets");
+const VALID_TOOLS = new Set<ToolId>([
+  "secrets",
+  "cicd",
+  "dockerfile",
+  "kubernetes",
+]);
+
+function WorkbenchContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const urlTool = searchParams.get("tool") as ToolId | null;
+  const activeTool: ToolId =
+    urlTool && VALID_TOOLS.has(urlTool) ? urlTool : "secrets";
+
+  const handleSelectTool = (tool: ToolId) => {
+    router.replace(`/?tool=${tool}`, { scroll: false });
+  };
+
+  // Keyboard shortcuts: Alt+1..4 to switch tools quickly
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!e.altKey) return;
+      const map: Record<string, ToolId> = {
+        "1": "secrets",
+        "2": "cicd",
+        "3": "dockerfile",
+        "4": "kubernetes",
+      };
+      if (map[e.key]) {
+        e.preventDefault();
+        handleSelectTool(map[e.key]);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   return (
     <div className="min-h-screen flex flex-col bg-zinc-950 text-zinc-100">
-      <Navbar activeTool={activeTool} onSelectTool={setActiveTool} />
+      <Navbar activeTool={activeTool} onSelectTool={handleSelectTool} />
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 py-6">
         {activeTool === "secrets" && <SecretSharer />}
@@ -22,8 +57,26 @@ export default function HomePage() {
       </main>
 
       <footer className="border-t border-zinc-900 py-4 px-4 sm:px-6 text-center text-[11px] text-zinc-500">
-        DevOps Beat — Analyzers &amp; converters run 100% in your browser. Secrets are AES-256-GCM encrypted client-side.
+        DevOps Beat — Analyzers &amp; converters run 100% in your browser. Secrets are AES-256-GCM encrypted client-side. Tip: Press{" "}
+        <kbd className="px-1 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-400">
+          Alt+1..4
+        </kbd>{" "}
+        to switch tools.
       </footer>
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-zinc-950 text-zinc-400 flex items-center justify-center text-sm">
+          Loading DevOps Beat...
+        </div>
+      }
+    >
+      <WorkbenchContent />
+    </Suspense>
   );
 }

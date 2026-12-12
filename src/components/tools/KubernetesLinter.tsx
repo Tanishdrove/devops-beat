@@ -10,7 +10,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
-import { lintKubernetesManifest } from "@/lib/analyzers/kubernetes";
+import { lintKubernetesManifest, type PssProfile } from "@/lib/analyzers/kubernetes";
 import type { Severity } from "@/lib/analyzers/dockerfile";
 import { cn } from "@/lib/utils";
 
@@ -63,8 +63,21 @@ spec:
 export function KubernetesLinter() {
   const [code, setCode] = useState(SAMPLES["Insecure Deployment"]);
   const [filter, setFilter] = useState<Severity | "all">("all");
+  const [profile, setProfile] = useState<PssProfile>("restricted");
 
-  const result = useMemo(() => lintKubernetesManifest(code), [code]);
+  const result = useMemo(
+    () => lintKubernetesManifest(code, profile),
+    [code, profile]
+  );
+
+  const gradeColor =
+    result.grade === "A"
+      ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
+      : result.grade === "B"
+      ? "text-lime-400 border-lime-500/30 bg-lime-500/10"
+      : result.grade === "C"
+      ? "text-amber-400 border-amber-500/30 bg-amber-500/10"
+      : "text-rose-400 border-rose-500/30 bg-rose-500/10";
 
   const filteredFindings = useMemo(() => {
     if (filter === "all") return result.findings;
@@ -83,7 +96,16 @@ export function KubernetesLinter() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="Pod Security Standard profile"
+            value={profile}
+            onChange={(e) => setProfile(e.target.value as PssProfile)}
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-200 focus:outline-none"
+          >
+            <option value="restricted">Profile: Restricted</option>
+            <option value="baseline">Profile: Baseline</option>
+          </select>
           <span className="text-xs text-zinc-500">Sample:</span>
           {Object.keys(SAMPLES).map((name) => (
             <button
@@ -103,36 +125,52 @@ export function KubernetesLinter() {
           label="manifest.yaml (supports --- multi-doc & Helm {{ }})"
           value={code}
           onChange={setCode}
-          placeholder="Paste Kubernetes YAML or Helm template..."
+          placeholder="Paste or drop Kubernetes YAML / Helm template..."
           minHeight="h-[480px]"
+          downloadFilename="manifest.yaml"
         />
 
         <div className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[522px]">
           <div className="p-4 border-b border-zinc-800 bg-zinc-900/80 flex flex-wrap items-center justify-between gap-3">
-            <div className="space-y-1">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-medium text-zinc-100">
-                  {result.parseError
-                    ? "YAML Parse Error"
-                    : `${result.findings.length} finding${
-                        result.findings.length !== 1 ? "s" : ""
-                      }`}
-                </span>
-                {result.isHelmTemplate && (
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/25">
-                    Helm Detected
+            <div className="flex items-center gap-3">
+              {!result.parseError && (
+                <div
+                  className={cn(
+                    "w-11 h-11 rounded-xl border flex flex-col items-center justify-center font-bold shrink-0",
+                    gradeColor
+                  )}
+                >
+                  <span className="text-base leading-none">{result.grade}</span>
+                  <span className="text-[10px] font-mono opacity-80">
+                    {result.score}
                   </span>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {result.resources.map((r, i) => (
-                  <span
-                    key={i}
-                    className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-800 text-zinc-300"
-                  >
-                    {r.kind}/{r.name}
+                </div>
+              )}
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium text-zinc-100">
+                    {result.parseError
+                      ? "YAML Parse Error"
+                      : `${result.findings.length} finding${
+                          result.findings.length !== 1 ? "s" : ""
+                        }`}
                   </span>
-                ))}
+                  {result.isHelmTemplate && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-sky-500/15 text-sky-300 border border-sky-500/25">
+                      Helm Detected
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {result.resources.map((r, i) => (
+                    <span
+                      key={i}
+                      className="px-2 py-0.5 rounded text-[10px] font-mono bg-zinc-800 text-zinc-300"
+                    >
+                      {r.kind}/{r.name}
+                    </span>
+                  ))}
+                </div>
               </div>
             </div>
 

@@ -337,3 +337,87 @@ export function analyzeDockerfile(input: string): DockerfileAnalysisResult {
     },
   };
 }
+
+export function autoFixDockerfile(input: string): string {
+  const lines = input.split(/\r?\n/);
+  const fixed: string[] = [];
+  let hasUser = false;
+
+  for (const line of lines) {
+    let next = line;
+
+    // Pin :latest or untagged FROM to :alpine / :lts-alpine hint
+    if (/^\s*FROM\s+/i.test(next)) {
+      const m = next.match(/^(\s*FROM\s+)([^\s]+)(.*)$/i);
+      if (m && m[2] !== "scratch") {
+        if (m[2].endsWith(":latest")) {
+          next = `${m[1]}${m[2].replace(/:latest$/, ":20-alpine")}${m[3]}`;
+        } else if (!m[2].includes(":") && !m[2].includes("@sha256:")) {
+          next = `${m[1]}${m[2]}:20-alpine${m[3]}`;
+        }
+      }
+    }
+
+    // Replace ADD with COPY for local files
+    if (/^\s*ADD\s+(?!https?:\/\/)/i.test(next)) {
+      next = next.replace(/^(\s*)ADD(\s+)/i, "$1COPY$2");
+    }
+
+    // Add --no-install-recommends & cache cleanup for apt-get install
+    if (/apt-get\s+install/i.test(next)) {
+      if (!/--no-install-recommends/.test(next)) {
+        next = next.replace(/apt-get\s+install(\s+-y)?/i, "apt-get install -y --no-install-recommends");
+      }
+      if (!/\/var\/lib\/apt\/lists\/\*/.test(next)) {
+        next = `${next} && rm -rf /var/lib/apt/lists/*`;
+      }
+    }
+
+    // Add --no-cache for apk add
+    if (/apk\s+add/i.test(next) && !/--no-cache/.test(next)) {
+      next = next.replace(/apk\s+add/i, "apk add --no-cache");
+    }
+
+    // Add --no-cache-dir for pip install
+    if (/pip\s+install/i.test(next) && !/--no-cache-dir/.test(next)) {
+      next = next.replace(/pip\s+install/i, "pip install --no-cache-dir");
+    }
+
+    // Comment out hardcoded secrets in ENV/ARG
+    if (
+      /^\s*(ENV|ARG)\s+.*(PASSWORD|SECRET|TOKEN|API_KEY|PRIVATE_KEY)\s*=/i.test(next)
+    ) {
+      next = `# Removed hardcoded secret — inject at runtime:\n# ${next.trim()}`;
+    }
+
+    if (/^\s*USER\s+(?!root\b)/i.test(next)) {
+      hasUser = true;
+    }
+
+    // Insert non-root USER before CMD/ENTRYPOINT if missing
+    if (/^\s*(CMD|ENTRYPOINT)\s+/i.test(next) && !hasUser) {
+      fixed.push("RUN addgroup -S app && adduser -S app -G app");
+      fixed.push("USER app");
+      hasUser = true;
+    }
+
+    fixed.push(next);
+  }
+
+  return fixed.join("\n");
+}
+
+export function suggestDockerignore(input: string): string {
+  const base = [".git", ".gitignore", ".env", ".env.*", "*.log", "README.md"];
+  if (/npm|yarn|pnpm|node/i.test(input)) {
+    base.push("node_modules", ".next", "dist", "coverage");
+  }
+  if (/pip|python|requirements\.txt|poetry/i.test(input)) {
+    base.push("__pycache__", "*.pyc", ".venv", "venv", ".pytest_cache");
+  }
+  if (/go\s+build|go\.mod/i.test(input)) {
+    base.push("bin/", "*.test");
+  }
+  return Array.from(new Set(base)).join("\n");
+}
+

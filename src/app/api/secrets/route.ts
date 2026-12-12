@@ -4,12 +4,14 @@ import { saveSecret } from "@/lib/store/secretStore";
 import type { EncryptedPayload } from "@/lib/crypto/secret";
 
 const ALLOWED_TTLS = new Set([900, 3600, 86400, 604800]); // 15m, 1h, 24h, 7d
+const ALLOWED_VIEWS = new Set([1, 3, 5]);
 
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as {
       payload?: EncryptedPayload;
       ttlSeconds?: number;
+      maxViews?: number;
     };
 
     if (!body?.payload?.ciphertext || !body?.payload?.iv) {
@@ -29,6 +31,9 @@ export async function POST(req: Request) {
     const ttlSeconds = ALLOWED_TTLS.has(Number(body.ttlSeconds))
       ? Number(body.ttlSeconds)
       : 3600;
+    const maxViews = ALLOWED_VIEWS.has(Number(body.maxViews))
+      ? Number(body.maxViews)
+      : 1;
 
     const id = randomBytes(9).toString("base64url");
     const now = Date.now();
@@ -38,11 +43,12 @@ export async function POST(req: Request) {
         payload: body.payload,
         createdAt: now,
         expiresAt: now + ttlSeconds * 1000,
+        remainingViews: maxViews,
       },
       ttlSeconds
     );
 
-    return NextResponse.json({ id, ttlSeconds, backend }, { status: 201 });
+    return NextResponse.json({ id, ttlSeconds, maxViews, backend }, { status: 201 });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to store secret" },

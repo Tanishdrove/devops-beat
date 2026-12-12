@@ -9,7 +9,12 @@ import {
   Sparkles,
 } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
-import { analyzeDockerfile, type Severity } from "@/lib/analyzers/dockerfile";
+import {
+  analyzeDockerfile,
+  autoFixDockerfile,
+  suggestDockerignore,
+  type Severity,
+} from "@/lib/analyzers/dockerfile";
 import { cn } from "@/lib/utils";
 
 const SAMPLES: Record<string, string> = {
@@ -42,8 +47,10 @@ CMD ["npm", "start"]`,
 export function DockerfileAnalyzer() {
   const [code, setCode] = useState(SAMPLES["Naive Node.js (Issues)"]);
   const [filter, setFilter] = useState<Severity | "all">("all");
+  const [showDockerignore, setShowDockerignore] = useState(false);
 
   const result = useMemo(() => analyzeDockerfile(code), [code]);
+  const dockerignoreText = useMemo(() => suggestDockerignore(code), [code]);
 
   const filteredFindings = useMemo(() => {
     if (filter === "all") return result.findings;
@@ -72,7 +79,22 @@ export function DockerfileAnalyzer() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setCode(autoFixDockerfile(code))}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs rounded-lg bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500/25 text-emerald-300 font-medium transition-colors cursor-pointer"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            Auto-Fix Issues
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowDockerignore((v) => !v)}
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+          >
+            {showDockerignore ? "Hide .dockerignore" : ".dockerignore"}
+          </button>
           <span className="text-xs text-zinc-500">Sample:</span>
           {Object.keys(SAMPLES).map((name) => (
             <button
@@ -93,8 +115,9 @@ export function DockerfileAnalyzer() {
           label="Dockerfile"
           value={code}
           onChange={setCode}
-          placeholder="Paste your Dockerfile here..."
+          placeholder="Paste or drop your Dockerfile here..."
           minHeight="h-[480px]"
+          downloadFilename="Dockerfile"
         />
 
         <div className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[522px]">
@@ -207,6 +230,16 @@ export function DockerfileAnalyzer() {
           </div>
         </div>
       </div>
+
+      {showDockerignore && (
+        <CodeEditor
+          label="Recommended .dockerignore"
+          value={dockerignoreText}
+          readOnly
+          minHeight="h-[170px]"
+          downloadFilename=".dockerignore"
+        />
+      )}
     </div>
   );
 }

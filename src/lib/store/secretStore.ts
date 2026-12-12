@@ -4,6 +4,7 @@ export interface StoredSecretRecord {
   payload: EncryptedPayload;
   createdAt: number;
   expiresAt: number;
+  remainingViews: number;
 }
 
 interface MemoryEntry {
@@ -124,13 +125,27 @@ export async function burnAndGetSecret(
     if (!res.ok) return null;
     const data = (await res.json()) as { result: string | null };
     if (!data.result) return null;
-    return JSON.parse(data.result) as StoredSecretRecord;
+    const record = JSON.parse(data.result) as StoredSecretRecord;
+    const nextViews = (record.remainingViews ?? 1) - 1;
+    const ttlLeft = Math.max(1, Math.floor((record.expiresAt - Date.now()) / 1000));
+    if (nextViews > 0 && ttlLeft > 0) {
+      const updated = { ...record, remainingViews: nextViews };
+      await saveSecret(id, updated, ttlLeft);
+      return updated;
+    }
+    return { ...record, remainingViews: 0 };
   }
 
   const entry = memoryStore.get(id);
-  memoryStore.delete(id);
   if (!entry || entry.record.expiresAt <= Date.now()) {
+    memoryStore.delete(id);
     return null;
   }
-  return entry.record;
+  const nextViews = (entry.record.remainingViews ?? 1) - 1;
+  if (nextViews > 0) {
+    entry.record.remainingViews = nextViews;
+    return entry.record;
+  }
+  memoryStore.delete(id);
+  return { ...entry.record, remainingViews: 0 };
 }

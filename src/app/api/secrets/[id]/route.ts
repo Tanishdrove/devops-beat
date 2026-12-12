@@ -30,5 +30,8 @@ export async function POST(
       { status: 404 }
     );
   }
-  return NextResponse.json({ payload: record.payload });
+  return NextResponse.json({
+    payload: record.payload,
+    remainingViews: record.remainingViews,
+  });
 }

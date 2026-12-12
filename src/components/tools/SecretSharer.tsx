@@ -74,6 +74,7 @@ export function SecretSharer() {
   const [plaintext, setPlaintext] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [ttlSeconds, setTtlSeconds] = useState(3600);
+  const [maxViews, setMaxViews] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shareUrl, setShareUrl] = useState<string | null>(null);
@@ -100,7 +101,7 @@ export function SecretSharer() {
       const res = await fetch("/api/secrets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payload, ttlSeconds }),
+        body: JSON.stringify({ payload, ttlSeconds, maxViews }),
       });
 
       const data = (await res.json()) as { id?: string; error?: string };
@@ -262,9 +263,28 @@ export function SecretSharer() {
                 >
                   {TTL_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
-                      {opt.label} (or 1st read)
+                      {opt.label}
                     </option>
                   ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="views-select"
+                  className="block text-xs font-medium text-zinc-300 mb-1.5"
+                >
+                  Burn After Views
+                </label>
+                <select
+                  id="views-select"
+                  value={maxViews}
+                  onChange={(e) => setMaxViews(Number(e.target.value))}
+                  className="w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-emerald-500/50"
+                >
+                  <option value={1}>1 view (burn immediately)</option>
+                  <option value={3}>3 views (small squad)</option>
+                  <option value={5}>5 views (on-call team)</option>
                 </select>
               </div>
 

@@ -191,6 +191,7 @@ export function CicdStudio() {
   const [targetFormat, setTargetFormat] = useState<CicdFormat>("gitlab");
   const [code, setCode] = useState(SAMPLES.github);
   const [rightTab, setRightTab] = useState<"dag" | "converted">("dag");
+  const [selectedJobId, setSelectedJobId] = useState<string | null>(null);
 
   const ir = useMemo(() => parsePipeline(code, sourceFormat), [code, sourceFormat]);
   const convertedCode = useMemo(
@@ -198,6 +199,16 @@ export function CicdStudio() {
     [ir, targetFormat]
   );
   const graph = useMemo(() => buildGraph(ir), [ir]);
+  const selectedJob = useMemo(
+    () => ir.jobs.find((j) => j.id === selectedJobId) || null,
+    [ir.jobs, selectedJobId]
+  );
+  const targetFilename =
+    targetFormat === "github"
+      ? "ci.yml"
+      : targetFormat === "gitlab"
+      ? ".gitlab-ci.yml"
+      : "Jenkinsfile";
 
   const handleSourceChange = (fmt: CicdFormat) => {
     setSourceFormat(fmt);
@@ -304,16 +315,50 @@ export function CicdStudio() {
               Parse error: {ir.parseError}
             </div>
           ) : rightTab === "dag" ? (
-            <div className="flex-1 bg-zinc-950/70">
-              <ReactFlow
-                nodes={graph.nodes}
-                edges={graph.edges}
-                fitView
-                proOptions={{ hideAttribution: true }}
-              >
-                <Background color="#27272a" gap={18} />
-                <Controls />
-              </ReactFlow>
+            <div className="flex-1 flex flex-col bg-zinc-950/70">
+              <div className="flex-1">
+                <ReactFlow
+                  nodes={graph.nodes}
+                  edges={graph.edges}
+                  onNodeClick={(_e, node) => setSelectedJobId(node.id)}
+                  fitView
+                  proOptions={{ hideAttribution: true }}
+                >
+                  <Background color="#27272a" gap={18} />
+                  <Controls />
+                </ReactFlow>
+              </div>
+              {selectedJob && (
+                <div className="border-t border-zinc-800 bg-zinc-900/95 p-3 text-xs space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono font-semibold text-zinc-100">
+                      {selectedJob.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedJobId(null)}
+                      className="text-[11px] text-zinc-400 hover:text-zinc-200 cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap gap-3 text-[11px] text-zinc-400">
+                    <span>Runner/Image: {selectedJob.image || "default"}</span>
+                    <span>•</span>
+                    <span>
+                      Needs:{" "}
+                      {selectedJob.needs.length > 0
+                        ? selectedJob.needs.join(", ")
+                        : "none (root)"}
+                    </span>
+                    <span>•</span>
+                    <span>Est: ~{selectedJob.estMinutes}m</span>
+                  </div>
+                  <div className="font-mono text-[11px] text-emerald-300 truncate">
+                    Steps: {selectedJob.steps.join(" → ")}
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <CodeEditor
@@ -322,6 +367,7 @@ export function CicdStudio() {
               readOnly
               minHeight="h-[465px]"
               className="border-0 rounded-none"
+              downloadFilename={targetFilename}
             />
           )}
         </div>

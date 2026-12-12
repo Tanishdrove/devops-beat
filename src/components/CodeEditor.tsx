@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useRef } from "react";
-import { Copy, Check, Trash2 } from "lucide-react";
+import React, { useRef, useState } from "react";
+import { Copy, Check, Trash2, Download, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface CodeEditorProps {
@@ -12,6 +12,7 @@ interface CodeEditorProps {
   label?: string;
   className?: string;
   minHeight?: string;
+  downloadFilename?: string;
 }
 
 export function CodeEditor({
@@ -22,10 +23,13 @@ export function CodeEditor({
   label,
   className,
   minHeight = "h-[420px]",
+  downloadFilename,
 }: CodeEditorProps) {
-  const [copied, setCopied] = React.useState(false);
+  const [copied, setCopied] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const lines = value.split("\n");
   const lineCount = Math.max(lines.length, 1);
@@ -51,40 +55,109 @@ export function CodeEditor({
     }
   };
 
+  const handleFile = async (file: File) => {
+    if (!onChange || file.size > 512_000) return;
+    const text = await file.text();
+    onChange(text);
+  };
+
+  const handleDrop = async (e: React.DragEvent) => {
+    if (readOnly || !onChange) return;
+    e.preventDefault();
+    setDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) await handleFile(file);
+  };
+
   const handleCopy = async () => {
     await navigator.clipboard.writeText(value);
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   };
 
+  const handleDownload = () => {
+    if (!value) return;
+    const blob = new Blob([value], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = downloadFilename || "devops-beat.txt";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div
+      onDragOver={(e) => {
+        if (!readOnly && onChange) {
+          e.preventDefault();
+          setDragging(true);
+        }
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={handleDrop}
       className={cn(
-        "flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/70 overflow-hidden",
+        "flex flex-col rounded-xl border bg-zinc-900/70 overflow-hidden transition-colors",
+        dragging ? "border-emerald-500/70 bg-emerald-500/5" : "border-zinc-800",
         className
       )}
     >
       <div className="flex items-center justify-between px-3.5 py-2 border-b border-zinc-800 bg-zinc-900/90">
-        <span className="text-xs font-medium text-zinc-400 font-mono">
+        <span className="text-xs font-medium text-zinc-400 font-mono truncate">
           {label || "Editor"}
         </span>
         <div className="flex items-center gap-1.5">
+          {!readOnly && onChange && (
+            <>
+              <input
+                ref={fileInputRef}
+                type="file"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  if (file) await handleFile(file);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-md transition-colors cursor-pointer"
+                title="Upload file (or drag & drop)"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Upload</span>
+              </button>
+            </>
+          )}
           {!readOnly && onChange && value.length > 0 && (
             <button
               type="button"
               onClick={() => onChange("")}
-              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-md transition-colors"
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 rounded-md transition-colors cursor-pointer"
               title="Clear editor"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Clear</span>
             </button>
           )}
+          {downloadFilename && (
+            <button
+              type="button"
+              onClick={handleDownload}
+              disabled={!value}
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 disabled:opacity-40 rounded-md transition-colors cursor-pointer"
+              title={`Download ${downloadFilename}`}
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Save</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleCopy}
             disabled={!value}
-            className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 disabled:opacity-40 rounded-md transition-colors"
+            className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 disabled:opacity-40 rounded-md transition-colors cursor-pointer"
             title="Copy to clipboard"
           >
             {copied ? (

@@ -33,6 +33,7 @@ function SecretViewContent() {
   const [errorMsg, setErrorMsg] = useState("");
   const [maskEnv, setMaskEnv] = useState(true);
   const [copiedExport, setCopiedExport] = useState(false);
+  const [remainingViews, setRemainingViews] = useState<number>(0);
 
   useEffect(() => {
     if (!id) return;
@@ -72,9 +73,13 @@ function SecretViewContent() {
         setStatus("burned");
         return;
       }
-      const data = (await res.json()) as { payload: EncryptedPayload };
+      const data = (await res.json()) as {
+        payload: EncryptedPayload;
+        remainingViews?: number;
+      };
       setPayload(data.payload);
       setFormat(data.payload.format);
+      setRemainingViews(data.remainingViews ?? 0);
 
       if (data.payload.hasPassphrase) {
         setStatus("passphrase");
@@ -234,7 +239,9 @@ function SecretViewContent() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                    Burned from server
+                    {remainingViews > 0
+                      ? `${remainingViews} view${remainingViews > 1 ? "s" : ""} remaining`
+                      : "Burned from server"}
                   </span>
                   <span className="text-xs text-zinc-400 uppercase font-mono">
                     {format}

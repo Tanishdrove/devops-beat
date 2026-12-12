@@ -11,9 +11,13 @@ export interface K8sFinding {
   suggestion: string;
 }
 
+export type PssProfile = "baseline" | "restricted";
+
 export interface K8sLintResult {
   resources: { kind: string; name: string; apiVersion: string }[];
   findings: K8sFinding[];
+  score: number;
+  grade: "A" | "B" | "C" | "D" | "F";
   parseError?: string;
   isHelmTemplate: boolean;
 }
@@ -91,9 +95,12 @@ interface K8sContainer {
   readinessProbe?: unknown;
 }
 
-export function lintKubernetesManifest(input: string): K8sLintResult {
+export function lintKubernetesManifest(
+  input: string,
+  profile: PssProfile = "restricted"
+): K8sLintResult {
   if (!input.trim()) {
-    return { resources: [], findings: [], isHelmTemplate: false };
+    return { resources: [], findings: [], score: 100, grade: "A", isHelmTemplate: false };
   }
 
   const { sanitized, isHelm } = sanitizeHelmTemplate(input);
@@ -105,6 +112,8 @@ export function lintKubernetesManifest(input: string): K8sLintResult {
     return {
       resources: [],
       findings: [],
+      score: 0,
+      grade: "F",
       isHelmTemplate: isHelm,
       parseError: err instanceof Error ? err.message : "Invalid YAML syntax",
     };
@@ -245,7 +254,7 @@ export function lintKubernetesManifest(input: string): K8sLintResult {
           suggestion: "Set `securityContext.runAsNonRoot: true` at the pod or container level.",
         });
       }
-      if (c.securityContext?.allowPrivilegeEscalation !== false) {
+      if (profile === "restricted" && c.securityContext?.allowPrivilegeEscalation !== false) {
         findings.push({
           id: `priv-esc-${cLabel}`,
           resource: cLabel,
@@ -256,7 +265,7 @@ export function lintKubernetesManifest(input: string): K8sLintResult {
           suggestion: "Set `securityContext.allowPrivilegeEscalation: false`.",
         });
       }
-      if (c.securityContext?.readOnlyRootFilesystem !== true) {
+      if (profile === "restricted" && c.securityContext?.readOnlyRootFilesystem !== true) {
         findings.push({
           id: `readonly-fs-${cLabel}`,
           resource: cLabel,
@@ -287,5 +296,14 @@ export function lintKubernetesManifest(input: string): K8sLintResult {
     }
   }
 
-  return { resources, findings, isHelmTemplate: isHelm };
+  const penalty = findings.reduce((acc, f) => {
+    if (f.severity === "critical") return acc + 20;
+    if (f.severity === "warning") return acc + 10;
+    return acc + 3;
+  }, 0);
+  const score = Math.max(0, 100 - penalty);
+  const grade: K8sLintResult["grade"] =
+    score >= 90 ? "A" : score >= 75 ? "B" : score >= 60 ? "C" : score >= 40 ? "D" : "F";
+
+  return { resources, findings, score, grade, isHelmTemplate: isHelm };
 }
