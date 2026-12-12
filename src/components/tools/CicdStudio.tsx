@@ -101,6 +101,57 @@ deploy_prod:
     }
   }
 }`,
+  bitbucket: `image: node:22-alpine
+pipelines:
+  default:
+    - parallel:
+        - step:
+            name: Lint
+            script:
+              - npm ci
+              - npm run lint
+        - step:
+            name: Unit Tests
+            script:
+              - npm ci
+              - npm test
+    - step:
+        name: Build Image
+        script:
+          - docker build -t app:latest .
+    - step:
+        name: Deploy Prod
+        script:
+          - helm upgrade --install app ./chart`,
+  azure: `trigger:
+  - main
+pool:
+  vmImage: ubuntu-latest
+stages:
+  - stage: Verify
+    jobs:
+      - job: lint
+        displayName: Lint Code
+        steps:
+          - script: npm ci && npm run lint
+      - job: unit_test
+        displayName: Unit Tests
+        steps:
+          - script: npm test
+  - stage: Build
+    dependsOn: Verify
+    jobs:
+      - job: docker_build
+        displayName: Docker Build
+        steps:
+          - script: docker build -t app:latest .
+  - stage: Deploy
+    dependsOn: Build
+    jobs:
+      - job: deploy_prod
+        displayName: Deploy to AKS
+        steps:
+          - script: helm upgrade --install app ./chart`,
 };
 
 function buildGraph(ir: PipelineIR): { nodes: Node[]; edges: Edge[] } {
@@ -212,6 +263,10 @@ export function CicdStudio() {
       ? "ci.yml"
       : targetFormat === "gitlab"
       ? ".gitlab-ci.yml"
+      : targetFormat === "bitbucket"
+      ? "bitbucket-pipelines.yml"
+      : targetFormat === "azure"
+      ? "azure-pipelines.yml"
       : "Jenkinsfile";
 
   const handleSourceChange = (fmt: CicdFormat) => {
@@ -230,7 +285,7 @@ export function CicdStudio() {
             CI/CD Pipeline Converter &amp; DAG Visualizer
           </h1>
           <p className="text-xs text-zinc-400">
-            Convert between GitHub Actions, GitLab CI, and Jenkinsfile, and spot critical-path bottlenecks.
+            Convert between GitHub Actions, GitLab CI, Bitbucket Pipelines, Azure DevOps, and Jenkinsfile, and spot critical-path bottlenecks.
           </p>
         </div>
 
@@ -243,6 +298,8 @@ export function CicdStudio() {
           >
             <option value="github">From: GitHub Actions</option>
             <option value="gitlab">From: GitLab CI</option>
+            <option value="bitbucket">From: Bitbucket Pipelines</option>
+            <option value="azure">From: Azure DevOps</option>
             <option value="jenkins">From: Jenkinsfile</option>
           </select>
 
@@ -256,6 +313,8 @@ export function CicdStudio() {
           >
             <option value="github">To: GitHub Actions</option>
             <option value="gitlab">To: GitLab CI</option>
+            <option value="bitbucket">To: Bitbucket Pipelines</option>
+            <option value="azure">To: Azure DevOps</option>
             <option value="jenkins">To: Jenkinsfile</option>
           </select>
         </div>

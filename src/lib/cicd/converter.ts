@@ -1,6 +1,6 @@
 import * as yaml from "js-yaml";
 
-export type CicdFormat = "github" | "gitlab" | "jenkins";
+export type CicdFormat = "github" | "gitlab" | "jenkins" | "bitbucket" | "azure";
 
 export interface PipelineJob {
   id: string;
@@ -249,6 +249,181 @@ function parseJenkinsfile(input: string): Omit<PipelineIR, "criticalPath" | "tot
   return { name: "Jenkins Declarative Pipeline", triggers: ["scm"], jobs };
 }
 
+function parseBitbucketPipelines(input: string): Omit<PipelineIR, "criticalPath" | "totalCriticalMinutes"> {
+  const doc = yaml.load(input) as Record<string, unknown> | null;
+  if (!doc || typeof doc !== "object") {
+    throw new Error("Invalid Bitbucket Pipelines YAML");
+  }
+
+  const defaultImage = typeof doc.image === "string" ? doc.image : "atlassian/default-image:4";
+  const pipelines = (doc.pipelines || {}) as Record<string, unknown>;
+  let rawSequence: unknown[] = [];
+
+  if (Array.isArray(pipelines.default)) {
+    rawSequence = pipelines.default;
+  } else if (pipelines.branches && typeof pipelines.branches === "object") {
+    const firstBranch = Object.values(pipelines.branches as Record<string, unknown>)[0];
+    if (Array.isArray(firstBranch)) rawSequence = firstBranch;
+  } else if (pipelines["pull-requests"] && typeof pipelines["pull-requests"] === "object") {
+    const firstPr = Object.values(pipelines["pull-requests"] as Record<string, unknown>)[0];
+    if (Array.isArray(firstPr)) rawSequence = firstPr;
+  }
+
+  if (rawSequence.length === 0) {
+    throw new Error("No pipeline steps found under `pipelines.default` or `pipelines.branches`");
+  }
+
+  const jobs: PipelineJob[] = [];
+  let prevLayerIds: string[] = [];
+  let stepCounter = 1;
+
+  const toJob = (stepObj: Record<string, unknown>, needs: string[]): PipelineJob => {
+    const rawName = typeof stepObj.name === "string" ? stepObj.name : `step_${stepCounter}`;
+    const id = rawName.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || `step_${stepCounter}`;
+    stepCounter++;
+    const steps = Array.isArray(stepObj.script)
+      ? stepObj.script.map(String)
+      : ["echo 'step'"];
+    const image = typeof stepObj.image === "string" ? stepObj.image : defaultImage;
+    return {
+      id,
+      name: rawName,
+      stage: "pipeline",
+      needs,
+      image,
+      steps,
+      estMinutes: estimateJobMinutes(steps),
+    };
+  };
+
+  for (const item of rawSequence) {
+    if (!item || typeof item !== "object") continue;
+    const entry = item as Record<string, unknown>;
+
+    if (entry.step && typeof entry.step === "object") {
+      const job = toJob(entry.step as Record<string, unknown>, [...prevLayerIds]);
+      jobs.push(job);
+      prevLayerIds = [job.id];
+    } else if (Array.isArray(entry.parallel)) {
+      const parallelIds: string[] = [];
+      for (const pItem of entry.parallel) {
+        if (pItem && typeof pItem === "object" && (pItem as Record<string, unknown>).step) {
+          const job = toJob(
+            (pItem as Record<string, unknown>).step as Record<string, unknown>,
+            [...prevLayerIds]
+          );
+          jobs.push(job);
+          parallelIds.push(job.id);
+        }
+      }
+      if (parallelIds.length > 0) prevLayerIds = parallelIds;
+    }
+  }
+
+  return { name: "Bitbucket Pipeline", triggers: ["push"], jobs };
+}
+
+function parseAzurePipelines(input: string): Omit<PipelineIR, "criticalPath" | "totalCriticalMinutes"> {
+  const doc = yaml.load(input) as Record<string, unknown> | null;
+  if (!doc || typeof doc !== "object") {
+    throw new Error("Invalid Azure Pipelines YAML");
+  }
+
+  const triggerRaw = doc.trigger;
+  const triggers = Array.isArray(triggerRaw)
+    ? triggerRaw.map(String)
+    : typeof triggerRaw === "string"
+    ? [triggerRaw]
+    : ["main"];
+
+  const pool = doc.pool as Record<string, unknown> | undefined;
+  const defaultImage =
+    typeof pool?.vmImage === "string" ? pool.vmImage : "ubuntu-latest";
+
+  const extractSteps = (rawSteps: unknown): string[] => {
+    if (!Array.isArray(rawSteps)) return ["echo 'step'"];
+    return rawSteps.map((s) => {
+      if (typeof s === "object" && s !== null) {
+        const obj = s as Record<string, unknown>;
+        if (typeof obj.script === "string") return obj.script.split("\n")[0].trim();
+        if (typeof obj.bash === "string") return obj.bash.split("\n")[0].trim();
+        if (typeof obj.pwsh === "string") return obj.pwsh.split("\n")[0].trim();
+        if (typeof obj.task === "string") return `task: ${obj.task}`;
+        if (typeof obj.displayName === "string") return obj.displayName;
+      }
+      return "step";
+    });
+  };
+
+  const normalizeDependsOn = (dep: unknown): string[] => {
+    if (typeof dep === "string") return [dep];
+    if (Array.isArray(dep)) return dep.map(String);
+    return [];
+  };
+
+  const jobs: PipelineJob[] = [];
+
+  if (Array.isArray(doc.stages)) {
+    const stageToJobIds = new Map<string, string[]>();
+    let prevStageIds: string[] = [];
+
+    for (const rawStage of doc.stages) {
+      if (!rawStage || typeof rawStage !== "object") continue;
+      const st = rawStage as Record<string, unknown>;
+      const stageName = typeof st.stage === "string" ? st.stage : `stage_${jobs.length + 1}`;
+      const stageDeps = normalizeDependsOn(st.dependsOn);
+      const inheritedNeeds =
+        stageDeps.length > 0
+          ? stageDeps.flatMap((d) => stageToJobIds.get(d) || [])
+          : prevStageIds;
+
+      const stageJobs = Array.isArray(st.jobs) ? st.jobs : [];
+      const currentStageJobIds: string[] = [];
+
+      for (const rawJob of stageJobs) {
+        if (!rawJob || typeof rawJob !== "object") continue;
+        const jb = rawJob as Record<string, unknown>;
+        const jobId = typeof jb.job === "string" ? jb.job : `${stageName}_job_${jobs.length + 1}`;
+        const jobDeps = normalizeDependsOn(jb.dependsOn);
+        const steps = extractSteps(jb.steps);
+        jobs.push({
+          id: jobId,
+          name: typeof jb.displayName === "string" ? jb.displayName : jobId,
+          stage: stageName,
+          needs: jobDeps.length > 0 ? jobDeps : [...inheritedNeeds],
+          image: defaultImage,
+          steps,
+          estMinutes: estimateJobMinutes(steps),
+        });
+        currentStageJobIds.push(jobId);
+      }
+
+      stageToJobIds.set(stageName, currentStageJobIds);
+      if (currentStageJobIds.length > 0) prevStageIds = currentStageJobIds;
+    }
+  } else if (Array.isArray(doc.jobs)) {
+    for (const rawJob of doc.jobs) {
+      if (!rawJob || typeof rawJob !== "object") continue;
+      const jb = rawJob as Record<string, unknown>;
+      const jobId = typeof jb.job === "string" ? jb.job : `job_${jobs.length + 1}`;
+      const steps = extractSteps(jb.steps);
+      jobs.push({
+        id: jobId,
+        name: typeof jb.displayName === "string" ? jb.displayName : jobId,
+        stage: "default",
+        needs: normalizeDependsOn(jb.dependsOn),
+        image: defaultImage,
+        steps,
+        estMinutes: estimateJobMinutes(steps),
+      });
+    }
+  } else {
+    throw new Error("No `stages` or `jobs` found in Azure Pipelines YAML");
+  }
+
+  return { name: "Azure DevOps Pipeline", triggers, jobs };
+}
+
 export function parsePipeline(input: string, format: CicdFormat): PipelineIR {
   if (!input.trim()) {
     return {
@@ -266,6 +441,10 @@ export function parsePipeline(input: string, format: CicdFormat): PipelineIR {
         ? parseGitHubActions(input)
         : format === "gitlab"
         ? parseGitLabCI(input)
+        : format === "bitbucket"
+        ? parseBitbucketPipelines(input)
+        : format === "azure"
+        ? parseAzurePipelines(input)
         : parseJenkinsfile(input);
 
     const { criticalPath, totalCriticalMinutes } = computeCriticalPath(base.jobs);
@@ -320,6 +499,63 @@ export function serializePipeline(ir: PipelineIR, target: CicdFormat): string {
       };
     }
     return yaml.dump(doc);
+  }
+
+  if (target === "bitbucket") {
+    // Group jobs with identical `needs` into `parallel` blocks when >1 job shares the same dependencies
+    const groups: PipelineJob[][] = [];
+    const byNeedsKey = new Map<string, PipelineJob[]>();
+    for (const job of ir.jobs) {
+      const key = [...job.needs].sort().join(",");
+      if (!byNeedsKey.has(key)) {
+        const arr: PipelineJob[] = [];
+        byNeedsKey.set(key, arr);
+        groups.push(arr);
+      }
+      byNeedsKey.get(key)!.push(job);
+    }
+
+    const defaultSteps = groups.map((grp) => {
+      if (grp.length === 1) {
+        const j = grp[0];
+        return {
+          step: {
+            name: j.name,
+            script: j.steps.length ? j.steps : ["echo 'done'"],
+          },
+        };
+      }
+      return {
+        parallel: grp.map((j) => ({
+          step: {
+            name: j.name,
+            script: j.steps.length ? j.steps : ["echo 'done'"],
+          },
+        })),
+      };
+    });
+
+    return yaml.dump({
+      image: "node:22-alpine",
+      pipelines: {
+        default: defaultSteps,
+      },
+    });
+  }
+
+  if (target === "azure") {
+    return yaml.dump({
+      trigger: ir.triggers.length ? ir.triggers : ["main"],
+      pool: { vmImage: "ubuntu-latest" },
+      jobs: ir.jobs.map((job) => ({
+        job: job.id,
+        displayName: job.name,
+        ...(job.needs.length > 0 ? { dependsOn: job.needs } : {}),
+        steps: (job.steps.length ? job.steps : ["echo 'done'"]).map((s) => ({
+          script: s,
+        })),
+      })),
+    });
   }
 
   // Jenkinsfile
