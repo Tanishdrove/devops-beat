@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/Tanishdrove/devops-beat/actions/workflows/ci.yml/badge.svg)](https://github.com/Tanishdrove/devops-beat/actions/workflows/ci.yml)
 
+**Live Website:** [https://devops-beat.vercel.app](https://devops-beat.vercel.app)
+
 A unified, privacy-first **9-in-1 DevOps Workbench** built with Next.js, Tailwind CSS, Web Crypto API, and React Flow.
 
 ## Tools Included
