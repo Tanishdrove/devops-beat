@@ -19,6 +19,7 @@ import {
 import type { Severity } from "@/lib/analyzers/dockerfile";
 import { cn } from "@/lib/utils";
 import { usePersistentState } from "@/lib/usePersistentState";
+import { InlineCodeText } from "@/components/InlineCodeText";
 
 function findResourceLine(code: string, resource: string): number {
   const name = resource.split("/").pop() ?? "";
@@ -170,7 +171,7 @@ export function KubernetesLinter() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <CodeEditor
-          label="manifest.yaml (supports --- multi-doc & Helm {{ }})"
+          label="manifest.yaml"
           value={code}
           onChange={setCode}
           placeholder="Paste or drop Kubernetes YAML / Helm template..."
@@ -186,13 +187,14 @@ export function KubernetesLinter() {
               {!result.parseError && (
                 <div
                   className={cn(
-                    "w-11 h-11 rounded-xl border flex flex-col items-center justify-center font-bold shrink-0",
+                    "px-2.5 h-11 rounded-xl border flex flex-col items-center justify-center font-bold shrink-0",
                     gradeColor
                   )}
+                  title={`Manifest score: ${result.score}/100`}
                 >
-                  <span className="text-base leading-none">{result.grade}</span>
-                  <span className="text-[10px] font-mono opacity-80">
-                    {result.score}
+                  <span className="text-sm leading-none">Grade {result.grade}</span>
+                  <span className="text-[10px] font-mono opacity-85 mt-0.5">
+                    {result.score}/100
                   </span>
                 </div>
               )}
@@ -304,11 +306,13 @@ export function KubernetesLinter() {
                     </span>
                   </div>
                   <p className="text-xs text-zinc-400 leading-relaxed">
-                    {f.description}
+                    <InlineCodeText text={f.description} />
                   </p>
                   <div className="flex items-start gap-1.5 rounded-md bg-emerald-500/5 border border-emerald-500/15 px-2.5 py-2 text-[11px] text-emerald-300">
                     <Sparkles className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                    <span>{f.suggestion}</span>
+                    <span>
+                      <InlineCodeText text={f.suggestion} />
+                    </span>
                   </div>
                 </div>
               ))
