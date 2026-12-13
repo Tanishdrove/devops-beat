@@ -18,6 +18,18 @@ import {
 } from "@/lib/analyzers/kubernetes";
 import type { Severity } from "@/lib/analyzers/dockerfile";
 import { cn } from "@/lib/utils";
+import { usePersistentState } from "@/lib/usePersistentState";
+
+function findResourceLine(code: string, resource: string): number {
+  const name = resource.split("/").pop() ?? "";
+  if (!name) return 1;
+  const lines = code.split("\n");
+  const re = new RegExp(
+    `^\\s*name:\\s*["']?${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}["']?\\s*$`
+  );
+  const idx = lines.findIndex((l) => re.test(l));
+  return idx >= 0 ? idx + 1 : 1;
+}
 
 const SAMPLES: Record<string, string> = {
   "Insecure Deployment": `apiVersion: apps/v1beta1
@@ -66,7 +78,13 @@ spec:
 };
 
 export function KubernetesLinter() {
-  const [code, setCode] = useState(SAMPLES["Insecure Deployment"]);
+  const [code, setCode] = usePersistentState(
+    "k8s",
+    SAMPLES["Insecure Deployment"]
+  );
+  const [focus, setFocus] = useState<{ line: number; tick: number } | null>(
+    null
+  );
   const [previousCode, setPreviousCode] = useState<string | null>(null);
   const [filter, setFilter] = useState<Severity | "all">("all");
   const [profile, setProfile] = useState<PssProfile>("restricted");
@@ -158,6 +176,8 @@ export function KubernetesLinter() {
           placeholder="Paste or drop Kubernetes YAML / Helm template..."
           minHeight="h-[480px]"
           downloadFilename="manifest.yaml"
+          shareKey="k8s"
+          focusLine={focus}
         />
 
         <div className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[522px]">
@@ -248,7 +268,23 @@ export function KubernetesLinter() {
               filteredFindings.map((f, idx) => (
                 <div
                   key={`${f.id}-${idx}`}
-                  className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3.5 space-y-2"
+                  role="button"
+                  tabIndex={0}
+                  title="Click to jump to this resource"
+                  onClick={() =>
+                    setFocus((p) => ({
+                      line: findResourceLine(code, f.resource),
+                      tick: (p?.tick ?? 0) + 1,
+                    }))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter")
+                      setFocus((p) => ({
+                        line: findResourceLine(code, f.resource),
+                        tick: (p?.tick ?? 0) + 1,
+                      }));
+                  }}
+                  className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3.5 space-y-2 cursor-pointer hover:border-emerald-500/40"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">

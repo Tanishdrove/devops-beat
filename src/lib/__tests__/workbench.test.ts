@@ -19,6 +19,7 @@ import {
   serializePipeline,
 } from "@/lib/cicd/converter";
 import { analyzeCron } from "@/lib/tools/cron";
+import { decodeShared, encodeShared } from "@/lib/share";
 import {
   checkVpnOverlap,
   planVpcSubnets,
@@ -387,5 +388,22 @@ describe("IAM/RBAC, SLO, ConfigGen & Regex Tools", () => {
     expect(mmd).toContain("flowchart LR");
     expect(mmd).toContain("Amazon EKS");
     expect(mmd).toContain("n1 -->|HTTPS| n2");
+  });
+});
+
+describe("Shareable links", () => {
+  it("round-trips multi-line unicode text through the URL hash", () => {
+    const text = "FROM node:20-alpine\nCMD [\"npm\", \"start\"] # café ✓\n";
+    const hash = encodeShared("dockerfile", text);
+    expect(hash.startsWith("#s=dockerfile:")).toBe(true);
+    expect(hash.slice("#s=dockerfile:".length)).not.toMatch(/[+/=]/);
+    expect(decodeShared("dockerfile", hash)).toBe(text);
+  });
+
+  it("ignores hashes meant for another tool or invalid data", () => {
+    const hash = encodeShared("k8s", "kind: Pod");
+    expect(decodeShared("dockerfile", hash)).toBeNull();
+    expect(decodeShared("k8s", "#s=k8s:%%%not-base64")).toBeNull();
+    expect(decodeShared("k8s", "")).toBeNull();
   });
 });

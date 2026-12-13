@@ -1,8 +1,17 @@
 "use client";
 
-import React, { useRef, useState } from "react";
-import { Copy, Check, Trash2, Download, Upload, WrapText } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Copy,
+  Check,
+  Trash2,
+  Download,
+  Upload,
+  WrapText,
+  Link2,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { MAX_SHARE_URL_LENGTH, encodeShared } from "@/lib/share";
 
 interface CodeEditorProps {
   value: string;
@@ -13,6 +22,10 @@ interface CodeEditorProps {
   className?: string;
   minHeight?: string;
   downloadFilename?: string;
+  /** When set, shows a "Share" button that copies a link containing the content. */
+  shareKey?: string;
+  /** Scroll to and select a line; pass a new object to re-trigger. */
+  focusLine?: { line: number; tick: number } | null;
 }
 
 export function CodeEditor({
@@ -24,7 +37,10 @@ export function CodeEditor({
   className,
   minHeight = "h-[420px]",
   downloadFilename,
+  shareKey,
+  focusLine,
 }: CodeEditorProps) {
+  const [shared, setShared] = useState(false);
   const [copied, setCopied] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [wrap, setWrap] = useState(false);
@@ -68,6 +84,36 @@ export function CodeEditor({
     setDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (file) await handleFile(file);
+  };
+
+  useEffect(() => {
+    const ta = textareaRef.current;
+    if (!focusLine || !ta) return;
+    const ls = ta.value.split("\n");
+    const idx = Math.min(Math.max(focusLine.line, 1), ls.length) - 1;
+    let start = 0;
+    for (let i = 0; i < idx; i++) start += ls[i].length + 1;
+    ta.focus();
+    ta.setSelectionRange(start, start + ls[idx].length);
+    ta.scrollTop = Math.max(0, idx * 24 - ta.clientHeight / 2);
+    if (lineNumbersRef.current) lineNumbersRef.current.scrollTop = ta.scrollTop;
+  }, [focusLine]);
+
+  const handleShare = async () => {
+    if (!shareKey) return;
+    const url = `${window.location.origin}${window.location.pathname}${encodeShared(
+      shareKey,
+      value
+    )}`;
+    if (url.length > MAX_SHARE_URL_LENGTH) {
+      window.alert(
+        "This content is too large for a share link. Use Save to download it instead."
+      );
+      return;
+    }
+    await navigator.clipboard.writeText(url);
+    setShared(true);
+    setTimeout(() => setShared(false), 1800);
   };
 
   const handleCopy = async () => {
@@ -154,6 +200,27 @@ export function CodeEditor({
               <span className="hidden sm:inline">Save</span>
             </button>
           )}
+          {shareKey && (
+            <button
+              type="button"
+              onClick={handleShare}
+              disabled={!value}
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs text-zinc-300 hover:text-white hover:bg-zinc-800 disabled:opacity-40 rounded-md transition-colors cursor-pointer"
+              title="Copy a link that contains this content (stays in the link, never uploaded)"
+            >
+              {shared ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-emerald-400">Link copied</span>
+                </>
+              ) : (
+                <>
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Share</span>
+                </>
+              )}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setWrap((w) => !w)}
@@ -197,7 +264,15 @@ export function CodeEditor({
           className="select-none py-3 px-2.5 text-right font-mono text-[13px] leading-6 text-zinc-600 bg-zinc-950/40 border-r border-zinc-800/80 overflow-hidden min-w-[2.75rem]"
         >
           {Array.from({ length: lineCount }, (_, i) => (
-            <div key={i + 1}>{i + 1}</div>
+            <div
+              key={i + 1}
+              className={cn(
+                focusLine?.line === i + 1 &&
+                  "text-emerald-400 bg-emerald-500/10 font-semibold"
+              )}
+            >
+              {i + 1}
+            </div>
           ))}
         </div>
 

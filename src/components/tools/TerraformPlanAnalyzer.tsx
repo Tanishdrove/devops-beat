@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { usePersistentState } from "@/lib/usePersistentState";
 import {
   AlertTriangle,
   Check,
@@ -60,7 +61,10 @@ Plan: 1 to add, 1 to change, 0 to destroy.`,
 };
 
 export function TerraformPlanAnalyzer() {
-  const [planText, setPlanText] = useState(SAMPLES["Drift + Replace (Critical)"]);
+  const [planText, setPlanText] = usePersistentState(
+    "tfplan",
+    SAMPLES["Drift + Replace (Critical)"]
+  );
   const [filter, setFilter] = useState<"all" | TfAction>("all");
   const [copiedSummary, setCopiedSummary] = useState(false);
 
@@ -119,6 +123,7 @@ export function TerraformPlanAnalyzer() {
           onChange={setPlanText}
           placeholder="Paste raw terraform plan output (ANSI colors are stripped automatically)..."
           minHeight="h-[480px]"
+          shareKey="tfplan"
         />
 
         <div className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[522px]">
