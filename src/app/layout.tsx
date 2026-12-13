@@ -21,6 +21,9 @@ const DEFAULT_DESCRIPTION =
   "Free browser-based DevOps tools: secure .env sharing, CI/CD converter, Dockerfile & Kubernetes linters, Terraform plan analyzer, VPC CIDR planner, cron explainer, JWT decoder, SLO calculator and cloud diagram maker. Nothing leaves your browser.";
 
 export const metadata: Metadata = {
+  verification: {
+    google: "IOe6Lixwu_-YJR2c1anWetzsHjVfA9sf3QPDpKBmkqQ",
+  },
   metadataBase: new URL(SITE_URL),
   title: {
     default: DEFAULT_TITLE,
