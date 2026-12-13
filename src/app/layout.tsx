@@ -16,6 +16,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
+  verification: {
+    google: "IOe6Lixwu_-YJR2c1anWetzsHjVfA9sf3QPDpKBmkqQ",
+  },
   title: "DevOps Beat — Privacy-First DevOps Workbench",
   description:
     "Zero-knowledge .env & secret sharer, 5-platform CI/CD converter & DAG visualizer, Dockerfile analyzer, K8s/Helm linter, Cron debugger, and multi-cloud VPC CIDR planner.",
