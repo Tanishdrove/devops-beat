@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
+import { usePersistentState } from "@/lib/usePersistentState";
 import { CalendarClock, CheckCircle2, XCircle } from "lucide-react";
 import { analyzeCron } from "@/lib/tools/cron";
 import { CodeEditor } from "@/components/CodeEditor";
@@ -24,7 +25,7 @@ function formatRelative(target: Date): string {
 }
 
 export function CronDebugger() {
-  const [expr, setExpr] = useState("*/15 * * * 1-5");
+  const [expr, setExpr] = usePersistentState("cron", "*/15 * * * 1-5");
 
   const analysis = useMemo(() => analyzeCron(expr, 10), [expr]);
 

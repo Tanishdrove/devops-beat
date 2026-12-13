@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { usePersistentState } from "@/lib/usePersistentState";
 import * as yaml from "js-yaml";
 import { AlertTriangle, CheckCircle2, ShieldAlert, Sparkles, Wand2 } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
@@ -30,7 +31,10 @@ rules:
 };
 
 export function IamRbacAnalyzer() {
-  const [code, setCode] = useState(SAMPLES["AWS IAM (Overly Broad)"]);
+  const [code, setCode] = usePersistentState(
+    "iam",
+    SAMPLES["AWS IAM (Overly Broad)"]
+  );
   const [filter, setFilter] = useState<"all" | "critical" | "warning">("all");
   const result = useMemo(() => analyzeIamOrRbac(code), [code]);
 
@@ -95,6 +99,7 @@ export function IamRbacAnalyzer() {
           value={code}
           onChange={setCode}
           minHeight="h-[440px]"
+          shareKey="iam"
         />
 
         <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4 space-y-4 overflow-y-auto h-[482px]">

@@ -17,6 +17,7 @@ import {
   type Severity,
 } from "@/lib/analyzers/dockerfile";
 import { cn } from "@/lib/utils";
+import { usePersistentState } from "@/lib/usePersistentState";
 
 const SAMPLES: Record<string, string> = {
   "Naive Node.js (Issues)": `FROM node:latest
@@ -46,7 +47,13 @@ CMD ["npm", "start"]`,
 };
 
 export function DockerfileAnalyzer() {
-  const [code, setCode] = useState(SAMPLES["Naive Node.js (Issues)"]);
+  const [code, setCode] = usePersistentState(
+    "dockerfile",
+    SAMPLES["Naive Node.js (Issues)"]
+  );
+  const [focus, setFocus] = useState<{ line: number; tick: number } | null>(
+    null
+  );
   const [previousCode, setPreviousCode] = useState<string | null>(null);
   const [filter, setFilter] = useState<Severity | "all">("all");
   const [showDockerignore, setShowDockerignore] = useState(false);
@@ -145,6 +152,8 @@ export function DockerfileAnalyzer() {
           placeholder="Paste or drop your Dockerfile here..."
           minHeight="h-[480px]"
           downloadFilename="Dockerfile"
+          shareKey="dockerfile"
+          focusLine={focus}
         />
 
         <div className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[522px]">
@@ -228,7 +237,20 @@ export function DockerfileAnalyzer() {
               filteredFindings.map((f, idx) => (
                 <div
                   key={`${f.id}-${idx}`}
-                  className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3.5 space-y-2"
+                  role="button"
+                  tabIndex={0}
+                  title="Click to jump to this line"
+                  onClick={() =>
+                    setFocus((p) => ({ line: f.line, tick: (p?.tick ?? 0) + 1 }))
+                  }
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter")
+                      setFocus((p) => ({
+                        line: f.line,
+                        tick: (p?.tick ?? 0) + 1,
+                      }));
+                  }}
+                  className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-3.5 space-y-2 cursor-pointer hover:border-emerald-500/40"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
