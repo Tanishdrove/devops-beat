@@ -281,7 +281,7 @@ export function CodeEditor({
         </div>
       </div>
 
-      <div className={cn("relative flex flex-1 overflow-hidden", minHeight)}>
+      <div className={cn("relative flex overflow-hidden", minHeight)}>
         <div
           ref={lineNumbersRef}
           aria-hidden="true"
