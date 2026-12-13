@@ -44,6 +44,8 @@ import {
   exportInfraToDrawioXml,
   exportInfraToJson,
   exportInfraToMermaid,
+  INFRA_CATEGORY_GROUP,
+  INFRA_CATEGORY_GROUPS,
   parseInfraFromJson,
   INFRA_PALETTE,
   INFRA_TEMPLATES,
@@ -623,6 +625,7 @@ export function InfraDiagramBuilder() {
   );
   const [vendorTab, setVendorTab] = useState<"all" | CloudVendor>("all");
   const [search, setSearch] = useState("");
+  const [catGroup, setCatGroup] = useState<string>("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [showMermaid, setShowMermaid] = useState(false);
@@ -1222,13 +1225,18 @@ export function InfraDiagramBuilder() {
     const q = search.trim().toLowerCase();
     return INFRA_PALETTE.filter((p) => {
       if (vendorTab !== "all" && p.vendor !== vendorTab) return false;
+      if (
+        catGroup !== "all" &&
+        INFRA_CATEGORY_GROUP[p.category ?? "layout"] !== catGroup
+      )
+        return false;
       if (!q) return true;
       return (
         p.label.toLowerCase().includes(q) ||
         p.subtitle.toLowerCase().includes(q)
       );
     });
-  }, [vendorTab, search]);
+  }, [vendorTab, search, catGroup]);
 
   return (
     <div className="space-y-4">
@@ -1300,6 +1308,20 @@ export function InfraDiagramBuilder() {
               </button>
             ))}
           </div>
+
+          <select
+            value={catGroup}
+            onChange={(e) => setCatGroup(e.target.value)}
+            title="Filter by category"
+            className="w-full px-2 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200"
+          >
+            <option value="all">All categories</option>
+            {INFRA_CATEGORY_GROUPS.map((g) => (
+              <option key={g} value={g}>
+                {g}
+              </option>
+            ))}
+          </select>
 
           <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
             {filteredPalette.map((item) => (
@@ -1540,10 +1562,11 @@ export function InfraDiagramBuilder() {
               }}
               onSelectionChange={onSelectionChange}
               deleteKeyCode={["Backspace", "Delete"]}
-              selectionOnDrag
+              panOnDrag
+              panOnScroll
+              selectionKeyCode="Shift"
               selectionMode={SelectionMode.Partial}
-              panOnDrag={[1, 2]}
-              multiSelectionKeyCode={["Shift", "Control", "Meta"]}
+              multiSelectionKeyCode={["Control", "Meta"]}
               fitView
               proOptions={{ hideAttribution: true }}
             >
