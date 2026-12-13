@@ -20,6 +20,7 @@ import {
 } from "@/lib/cicd/converter";
 import { analyzeCron } from "@/lib/tools/cron";
 import { decodeShared, encodeShared } from "@/lib/share";
+import { detectLanguage, highlightLine } from "@/lib/highlight";
 import {
   checkVpnOverlap,
   planVpcSubnets,
@@ -405,5 +406,23 @@ describe("Shareable links", () => {
     expect(decodeShared("dockerfile", hash)).toBeNull();
     expect(decodeShared("k8s", "#s=k8s:%%%not-base64")).toBeNull();
     expect(decodeShared("k8s", "")).toBeNull();
+  });
+});
+
+describe("Syntax highlighting", () => {
+  it("detects language from filename or label", () => {
+    expect(detectLanguage("Dockerfile")).toBe("dockerfile");
+    expect(detectLanguage("manifest.yaml")).toBe("yaml");
+    expect(detectLanguage("policy.json")).toBe("json");
+    expect(detectLanguage("terraform plan output")).toBe("terraform");
+  });
+
+  it("tokenizes Dockerfile instructions and YAML keys", () => {
+    const dfTokens = highlightLine('FROM node:20-alpine', "dockerfile");
+    expect(dfTokens.some((t) => t.text === "FROM" && t.cls?.includes("text-sky-400"))).toBe(true);
+
+    const yamlTokens = highlightLine("  replicas: 3", "yaml");
+    expect(yamlTokens.some((t) => t.text === "replicas" && t.cls?.includes("text-emerald-400"))).toBe(true);
+    expect(yamlTokens.some((t) => t.text === "3" && t.cls?.includes("text-purple-400"))).toBe(true);
   });
 });
