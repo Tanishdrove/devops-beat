@@ -610,8 +610,12 @@ function toFlowEdge(e: InfraEdgeItem): Edge {
       strokeWidth: e.thickness ?? 1.8,
       strokeDasharray: e.dashed ? "5 4" : undefined,
     },
-    labelStyle: { fill: "#f8fafc", fontSize: e.fontSize ?? 10, fontFamily: "monospace" },
-    labelBgStyle: { fill: "#0f172a", fillOpacity: 0.9 },
+    labelStyle: {
+      fill: "var(--color-zinc-100)",
+      fontSize: e.fontSize ?? 10,
+      fontFamily: "monospace",
+    },
+    labelBgStyle: { fill: "var(--color-zinc-900)", fillOpacity: 0.92 },
   };
 }
 
@@ -1250,17 +1254,21 @@ export function InfraDiagramBuilder() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          {Object.keys(INFRA_TEMPLATES).map((name) => (
-            <button
-              key={name}
-              type="button"
-              onClick={() => loadTemplate(name)}
-              className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 cursor-pointer"
-            >
-              {name}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <select
+            aria-label="Load architecture template"
+            defaultValue="Enterprise VPC (Draw.io)"
+            onChange={(e) => {
+              if (e.target.value) loadTemplate(e.target.value);
+            }}
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-200 cursor-pointer max-w-full"
+          >
+            {Object.keys(INFRA_TEMPLATES).map((name) => (
+              <option key={name} value={name}>
+                Template: {name}
+              </option>
+            ))}
+          </select>
           <button
             type="button"
             onClick={() => {
@@ -1270,7 +1278,7 @@ export function InfraDiagramBuilder() {
               setSelectedId(null);
               setSelectedEdgeId(null);
             }}
-            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-400 cursor-pointer"
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-zinc-400 cursor-pointer whitespace-nowrap"
           >
             Clear
           </button>
@@ -1279,7 +1287,7 @@ export function InfraDiagramBuilder() {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         {/* Left: Cloud Icon Palette */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 flex flex-col gap-3 h-[570px]">
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 flex flex-col gap-3 h-[340px] lg:h-[calc(100vh-220px)] lg:min-h-[500px]">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-2.5" />
             <input
@@ -1298,10 +1306,10 @@ export function InfraDiagramBuilder() {
                 type="button"
                 onClick={() => setVendorTab(v)}
                 className={cn(
-                  "py-1 rounded text-[10px] font-semibold uppercase cursor-pointer",
+                  "py-1 rounded text-[10px] font-semibold uppercase cursor-pointer border",
                   vendorTab === v
-                    ? "bg-zinc-700 text-white"
-                    : "bg-zinc-950 text-zinc-400 hover:bg-zinc-800"
+                    ? "bg-zinc-800 text-emerald-300 border-zinc-700"
+                    : "bg-zinc-950 text-zinc-300 border-zinc-800/70 hover:bg-zinc-800"
                 )}
               >
                 {v === "common" ? "K8s" : v}
@@ -1354,7 +1362,7 @@ export function InfraDiagramBuilder() {
         </div>
 
         {/* Right: Interactive Canvas */}
-        <div className="lg:col-span-3 flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[570px]">
+        <div className="lg:col-span-3 flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/50 overflow-hidden h-[480px] lg:h-[calc(100vh-220px)] lg:min-h-[500px]">
           <div className="px-3.5 py-2 border-b border-zinc-800 bg-zinc-900/80 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               <button
@@ -1464,7 +1472,7 @@ export function InfraDiagramBuilder() {
                 type="button"
                 onClick={() => setSnap((v) => !v)}
                 className={cn(
-                  "inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 text-[11px] cursor-pointer",
+                  "inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 text-[11px] cursor-pointer whitespace-nowrap",
                   snap ? "bg-zinc-700 text-white" : "bg-zinc-950 text-zinc-300"
                 )}
                 title="Snap to 10px grid"
@@ -1484,7 +1492,7 @@ export function InfraDiagramBuilder() {
               <button
                 type="button"
                 onClick={() => importRef.current?.click()}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-200 cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-zinc-200 cursor-pointer whitespace-nowrap"
               >
                 <Upload className="w-3 h-3" />
                 Import
@@ -1493,7 +1501,7 @@ export function InfraDiagramBuilder() {
                 <button
                   type="button"
                   onClick={() => setShowExport((v) => !v)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-emerald-300 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-800 bg-zinc-950 hover:bg-zinc-800 text-[11px] text-emerald-300 cursor-pointer whitespace-nowrap"
                 >
                   <Download className="w-3 h-3" />
                   Export

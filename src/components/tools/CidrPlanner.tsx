@@ -350,7 +350,7 @@ export function CidrPlanner() {
   const [onPremCidr, setOnPremCidr] = useState("192.168.100.0/24");
   const [disabledSubnets, setDisabledSubnets] = useState<string[]>([]);
   const [customSubnets, setCustomSubnets] = useState<CustomSubnetInput[]>([]);
-  const [customName, setCustomName] = useState("eks-pods");
+  const [customName, setCustomName] = useState("");
   const [customTier, setCustomTier] = useState<PlannedSubnet["tier"]>("Private");
   const [customCidr, setCustomCidr] = useState("");
   const [customError, setCustomError] = useState<string | null>(null);
@@ -561,29 +561,23 @@ export function CidrPlanner() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-zinc-500">Scenario:</span>
-          <button
-            type="button"
-            onClick={() => applyScenarioPreset("web")}
-            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <select
+            aria-label="Load VPC scenario preset"
+            defaultValue=""
+            onChange={(e) => {
+              const v = e.target.value as "web" | "k8s" | "startup" | "";
+              if (v) applyScenarioPreset(v);
+            }}
+            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-200 cursor-pointer"
           >
-            3-Tier Web
-          </button>
-          <button
-            type="button"
-            onClick={() => applyScenarioPreset("k8s")}
-            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
-          >
-            EKS / AKS Cluster
-          </button>
-          <button
-            type="button"
-            onClick={() => applyScenarioPreset("startup")}
-            className="px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
-          >
-            Startup /20
-          </button>
+            <option value="" disabled>
+              Scenario presets...
+            </option>
+            <option value="web">3-Tier Web</option>
+            <option value="k8s">EKS / AKS Cluster</option>
+            <option value="startup">Startup /20</option>
+          </select>
           <button
             type="button"
             onClick={handleReset}
@@ -761,9 +755,9 @@ export function CidrPlanner() {
               setCustomCidr(e.target.value);
               setCustomError(null);
             }}
-            placeholder="CIDR (auto if blank)"
+            placeholder="CIDR (optional)"
             aria-label="Custom subnet CIDR"
-            className="px-2.5 py-1.5 text-xs font-mono rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none w-40"
+            className="px-2.5 py-1.5 text-xs font-mono rounded-lg border border-zinc-800 bg-zinc-950 text-zinc-200 focus:outline-none w-36"
           />
           <button
             type="button"

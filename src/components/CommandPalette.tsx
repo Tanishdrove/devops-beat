@@ -37,7 +37,7 @@ const COMMANDS: {
   {
     id: "home",
     label: "Home / Overview",
-    hint: "Alt+0 • All 7 tools & features",
+    hint: "Alt+0 • All 14 tools & features",
     tool: "home",
     icon: Home,
   },
@@ -162,8 +162,16 @@ export function CommandPalette({ onSelectTool }: CommandPaletteProps) {
         setOpen(false);
       }
     };
+    const onOpen = () => {
+      setOpen(true);
+      setQuery("");
+    };
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("devops-beat:open-palette", onOpen);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("devops-beat:open-palette", onOpen);
+    };
   }, []);
 
   const filtered = useMemo(() => {
@@ -196,7 +204,10 @@ export function CommandPalette({ onSelectTool }: CommandPaletteProps) {
       onClick={() => setOpen(false)}
     >
       <div
-        className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl overflow-hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Command palette"
+        className="w-full max-w-xl rounded-2xl border border-zinc-800 bg-zinc-900 shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center gap-2.5 px-4 py-3 border-b border-zinc-800">

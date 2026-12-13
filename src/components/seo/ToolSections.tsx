@@ -5,29 +5,23 @@ export function ToolDirectory() {
   return (
     <section
       aria-labelledby="all-tools"
-      className="mt-12 border-t border-zinc-800 pt-8"
+      className="mt-10 border-t border-zinc-800 pt-6"
     >
-      <h2 id="all-tools" className="text-lg font-bold text-zinc-100">
-        Free online DevOps tools
+      <h2 id="all-tools" className="text-sm font-bold text-zinc-200">
+        Direct tool pages
       </h2>
-      <p className="mt-1 text-sm text-zinc-400 max-w-3xl">
-        DevOps Beat is a privacy-first workbench for DevOps, SRE and platform
-        engineers. Every tool runs in your browser, so your secrets, configs
-        and logs never leave your machine.
+      <p className="mt-1 text-xs text-zinc-400 max-w-3xl">
+        Bookmark or share direct links to any browser-only tool:
       </p>
-      <ul className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+      <ul className="mt-3 flex flex-wrap gap-2">
         {TOOL_SEO.map((t) => (
           <li key={t.id}>
             <Link
               href={`/tools/${t.slug}`}
-              className="block rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 hover:bg-zinc-800/80"
+              title={t.description}
+              className="inline-block rounded-lg border border-zinc-800 bg-zinc-900/70 px-2.5 py-1.5 text-xs text-zinc-200 hover:bg-zinc-800"
             >
-              <span className="block text-sm font-semibold text-zinc-100">
-                {t.name}
-              </span>
-              <span className="block mt-1 text-xs text-zinc-400 line-clamp-2">
-                {t.description}
-              </span>
+              {t.name}
             </Link>
           </li>
         ))}
