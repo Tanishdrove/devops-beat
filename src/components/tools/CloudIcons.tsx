@@ -1,5 +1,241 @@
 import React from "react";
-import type { CloudVendor } from "@/lib/tools/infraDiagram";
+import {
+  INFRA_PALETTE,
+  type CloudVendor,
+  type InfraCategory,
+} from "@/lib/tools/infraDiagram";
+
+const LEGACY_ICON_IDS = new Set([
+  "aws-cloudfront",
+  "aws-alb",
+  "aws-eks",
+  "aws-ec2",
+  "aws-lambda",
+  "aws-rds",
+  "aws-s3",
+  "aws-sqs",
+  "az-frontdoor",
+  "az-appgw",
+  "az-aks",
+  "az-appservice",
+  "az-functions",
+  "az-sql",
+  "az-blob",
+  "az-kv",
+]);
+
+const AWS_CATEGORY_COLOR: Partial<Record<InfraCategory, string>> = {
+  compute: "#ED7100",
+  container: "#ED7100",
+  serverless: "#ED7100",
+  storage: "#7AA116",
+  backup: "#7AA116",
+  iot: "#7AA116",
+  database: "#3B48CC",
+  cache: "#3B48CC",
+  devtools: "#3B48CC",
+  network: "#8C4FFF",
+  lb: "#8C4FFF",
+  edge: "#8C4FFF",
+  dns: "#8C4FFF",
+  vpn: "#8C4FFF",
+  firewall: "#DD344C",
+  api: "#E7157B",
+  security: "#DD344C",
+  identity: "#DD344C",
+  secret: "#DD344C",
+  messaging: "#E7157B",
+  queue: "#E7157B",
+  mgmt: "#E7157B",
+  monitoring: "#E7157B",
+  analytics: "#01A88D",
+  ai: "#01A88D",
+};
+
+const VENDOR_COLOR: Record<CloudVendor, string> = {
+  aws: "#ED7100",
+  azure: "#0078D4",
+  gcp: "#1A73E8",
+  common: "#6366F1",
+};
+
+const S = { fill: "none", stroke: "#fff", strokeWidth: 1.9, strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+
+function Glyph({ category }: { category: InfraCategory }) {
+  switch (category) {
+    case "container":
+      return (
+        <>
+          <polygon points="16,7 23.5,11.5 23.5,20.5 16,25 8.5,20.5 8.5,11.5" {...S} />
+          <circle cx="16" cy="16" r="2.6" fill="#fff" />
+        </>
+      );
+    case "serverless":
+      return <path d="M17 7L10 17H15.5L14 25L22 14.5H16.5L17 7Z" fill="#fff" />;
+    case "database":
+      return (
+        <>
+          <ellipse cx="16" cy="10" rx="7" ry="2.8" {...S} />
+          <path d="M9 10V21C9 22.6 12.1 24 16 24C19.9 24 23 22.6 23 21V10" {...S} />
+          <path d="M9 15.5C9 17 12.1 18.3 16 18.3C19.9 18.3 23 17 23 15.5" {...S} />
+        </>
+      );
+    case "storage":
+      return (
+        <>
+          <rect x="8" y="9" width="16" height="4" rx="1" fill="#fff" />
+          <rect x="8" y="14.5" width="16" height="4" rx="1" fill="#fff" opacity="0.8" />
+          <rect x="8" y="20" width="16" height="4" rx="1" fill="#fff" opacity="0.6" />
+        </>
+      );
+    case "network":
+      return (
+        <>
+          <path d="M16 11L10 21M16 11L22 21M10 21H22" {...S} />
+          <circle cx="16" cy="10" r="2.8" fill="#fff" />
+          <circle cx="10" cy="21" r="2.8" fill="#fff" />
+          <circle cx="22" cy="21" r="2.8" fill="#fff" />
+        </>
+      );
+    case "lb":
+      return (
+        <>
+          <path d="M7 16H14M14 16L24 9M14 16L24 23" {...S} />
+          <circle cx="7" cy="16" r="2" fill="#fff" />
+          <circle cx="25" cy="9" r="2" fill="#fff" />
+          <circle cx="25" cy="23" r="2" fill="#fff" />
+        </>
+      );
+    case "edge":
+      return (
+        <>
+          <circle cx="16" cy="16" r="8" {...S} />
+          <ellipse cx="16" cy="16" rx="3.5" ry="8" {...S} />
+          <path d="M8 16H24" {...S} />
+        </>
+      );
+    case "dns":
+      return (
+        <text x="16" y="19" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="bold" fontFamily="monospace">
+          DNS
+        </text>
+      );
+    case "api":
+      return (
+        <text x="16" y="19" textAnchor="middle" fill="#fff" fontSize="8" fontWeight="bold" fontFamily="monospace">
+          API
+        </text>
+      );
+    case "security":
+      return <path d="M16 7L23 10V16C23 20 20 23 16 25C12 23 9 20 9 16V10Z" {...S} />;
+    case "identity":
+      return (
+        <>
+          <circle cx="16" cy="12" r="4" fill="#fff" />
+          <path d="M8 25C8 20 11.5 18 16 18C20.5 18 24 20 24 25" {...S} />
+        </>
+      );
+    case "secret":
+      return (
+        <>
+          <circle cx="13" cy="15" r="4" {...S} />
+          <path d="M17 15H24M21 15V18.5M23.5 15V18" {...S} />
+        </>
+      );
+    case "messaging":
+      return (
+        <>
+          <rect x="7" y="10" width="18" height="13" rx="2" {...S} />
+          <path d="M7 11L16 18L25 11" {...S} />
+        </>
+      );
+    case "queue":
+      return (
+        <>
+          <rect x="8" y="10" width="4" height="12" rx="1" fill="#fff" />
+          <rect x="14" y="10" width="4" height="12" rx="1" fill="#fff" />
+          <rect x="20" y="10" width="4" height="12" rx="1" fill="#fff" />
+        </>
+      );
+    case "analytics":
+      return (
+        <>
+          <rect x="8" y="16" width="4" height="8" fill="#fff" />
+          <rect x="14" y="11" width="4" height="13" fill="#fff" />
+          <rect x="20" y="7" width="4" height="17" fill="#fff" />
+        </>
+      );
+    case "ai":
+      return (
+        <path d="M16 6L18.5 13.5L26 16L18.5 18.5L16 26L13.5 18.5L6 16L13.5 13.5Z" fill="#fff" />
+      );
+    case "monitoring":
+      return <path d="M6 17H11L14 9L18 24L21 15H26" {...S} />;
+    case "devtools":
+      return <path d="M12 11L7 16L12 21M20 11L25 16L20 21" {...S} />;
+    case "cache":
+      return (
+        <>
+          <path d="M16 8L25 13L16 18L7 13Z" {...S} />
+          <path d="M7 18L16 23L25 18" {...S} />
+        </>
+      );
+    case "vpn":
+      return (
+        <>
+          <rect x="9" y="15" width="14" height="10" rx="2" fill="#fff" />
+          <path d="M12 15V12C12 9.8 13.8 8 16 8C18.2 8 20 9.8 20 12V15" {...S} />
+        </>
+      );
+    case "firewall":
+      return (
+        <>
+          <rect x="7" y="9" width="8" height="4" fill="#fff" />
+          <rect x="17" y="9" width="8" height="4" fill="#fff" />
+          <rect x="7" y="14" width="4" height="4" fill="#fff" />
+          <rect x="13" y="14" width="6" height="4" fill="#fff" />
+          <rect x="21" y="14" width="4" height="4" fill="#fff" />
+          <rect x="7" y="19" width="8" height="4" fill="#fff" />
+          <rect x="17" y="19" width="8" height="4" fill="#fff" />
+        </>
+      );
+    case "iot":
+      return (
+        <>
+          <circle cx="16" cy="16" r="2.5" fill="#fff" />
+          <path d="M10 10A8.5 8.5 0 0 0 10 22M22 10A8.5 8.5 0 0 1 22 22" {...S} />
+        </>
+      );
+    case "backup":
+      return (
+        <>
+          <path d="M9 16A7 7 0 1 0 12 10.5" {...S} />
+          <path d="M8 7V12H13" {...S} />
+        </>
+      );
+    case "mgmt":
+      return (
+        <>
+          <circle cx="16" cy="16" r="4" {...S} />
+          <path d="M16 7V10M16 22V25M7 16H10M22 16H25" {...S} />
+        </>
+      );
+    case "client":
+      return (
+        <>
+          <rect x="7" y="9" width="18" height="12" rx="2" {...S} />
+          <path d="M12 25H20M16 21V25" {...S} />
+        </>
+      );
+    default:
+      return (
+        <>
+          <rect x="9" y="9" width="14" height="14" rx="2" {...S} />
+          <rect x="13" y="13" width="6" height="6" fill="#fff" />
+        </>
+      );
+  }
+}
 
 interface CloudServiceIconProps {
   id?: string;
@@ -15,6 +251,22 @@ export function CloudServiceIcon({
   className = "w-6 h-6 shrink-0",
 }: CloudServiceIconProps) {
   const key = (id || label).toLowerCase();
+
+  const palItem =
+    INFRA_PALETTE.find((p) => p.id === id) ??
+    INFRA_PALETTE.find((p) => p.label === label && p.vendor === vendor);
+  if (palItem?.category && !LEGACY_ICON_IDS.has(palItem.id)) {
+    const bg =
+      vendor === "aws"
+        ? AWS_CATEGORY_COLOR[palItem.category] ?? VENDOR_COLOR.aws
+        : VENDOR_COLOR[vendor];
+    return (
+      <svg viewBox="0 0 32 32" className={className} aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="6" fill={bg} />
+        <Glyph category={palItem.category} />
+      </svg>
+    );
+  }
 
   // AWS Architecture Icons (Orange #FF9900 / #ED7100)
   if (vendor === "aws" || key.startsWith("aws-")) {

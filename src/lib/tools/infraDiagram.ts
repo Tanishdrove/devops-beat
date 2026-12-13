@@ -1,10 +1,81 @@
 export type CloudVendor = "aws" | "azure" | "gcp" | "common";
 
+export type InfraCategory =
+  | "compute"
+  | "container"
+  | "serverless"
+  | "database"
+  | "storage"
+  | "network"
+  | "lb"
+  | "edge"
+  | "dns"
+  | "security"
+  | "identity"
+  | "secret"
+  | "messaging"
+  | "queue"
+  | "analytics"
+  | "ai"
+  | "monitoring"
+  | "devtools"
+  | "api"
+  | "cache"
+  | "vpn"
+  | "firewall"
+  | "iot"
+  | "backup"
+  | "mgmt"
+  | "client"
+  | "layout";
+
+export const INFRA_CATEGORY_GROUP: Record<InfraCategory, string> = {
+  compute: "Compute",
+  container: "Compute",
+  serverless: "Compute",
+  network: "Network",
+  lb: "Network",
+  edge: "Network",
+  dns: "Network",
+  vpn: "Network",
+  firewall: "Network",
+  api: "Network",
+  database: "Data",
+  storage: "Data",
+  cache: "Data",
+  backup: "Data",
+  analytics: "Data",
+  security: "Security",
+  identity: "Security",
+  secret: "Security",
+  messaging: "Integration",
+  queue: "Integration",
+  ai: "AI / ML",
+  monitoring: "DevOps & Ops",
+  devtools: "DevOps & Ops",
+  mgmt: "DevOps & Ops",
+  iot: "Other",
+  client: "Other",
+  layout: "Other",
+};
+
+export const INFRA_CATEGORY_GROUPS = [
+  "Compute",
+  "Network",
+  "Data",
+  "Security",
+  "Integration",
+  "AI / ML",
+  "DevOps & Ops",
+  "Other",
+];
+
 export interface InfraPaletteItem {
   id: string;
   label: string;
   vendor: CloudVendor;
   subtitle: string;
+  category?: InfraCategory;
 }
 
 export type InfraNodeKind =
@@ -59,7 +130,7 @@ export interface InfraEdgeItem {
   edgeType?: "smoothstep" | "default";
 }
 
-export const INFRA_PALETTE: InfraPaletteItem[] = [
+const BASE_PALETTE: InfraPaletteItem[] = [
   // AWS
   { id: "aws-cloudfront", label: "CloudFront", vendor: "aws", subtitle: "CDN / Edge" },
   { id: "aws-alb", label: "ALB", vendor: "aws", subtitle: "Load Balancer" },
@@ -96,6 +167,188 @@ export const INFRA_PALETTE: InfraPaletteItem[] = [
   { id: "common-prom", label: "Prometheus", vendor: "common", subtitle: "Monitoring" },
   { id: "zone-vpc", label: "VPC / VNet Zone", vendor: "common", subtitle: "10.0.0.0/16" },
   { id: "zone-text", label: "Text Label", vendor: "common", subtitle: "Annotation" },
+];
+
+const BASE_CATEGORY: Record<string, InfraCategory> = {
+  "aws-cloudfront": "edge",
+  "aws-alb": "lb",
+  "aws-eks": "container",
+  "aws-ec2": "compute",
+  "aws-lambda": "serverless",
+  "aws-rds": "database",
+  "aws-s3": "storage",
+  "aws-sqs": "queue",
+  "az-frontdoor": "edge",
+  "az-appgw": "lb",
+  "az-aks": "container",
+  "az-appservice": "compute",
+  "az-functions": "serverless",
+  "az-sql": "database",
+  "az-blob": "storage",
+  "az-kv": "secret",
+  "gcp-lb": "lb",
+  "gcp-gke": "container",
+  "gcp-run": "container",
+  "gcp-sql": "database",
+  "gcp-gcs": "storage",
+  "gcp-pubsub": "messaging",
+  "common-users": "client",
+  "common-waf": "firewall",
+  "common-redis": "cache",
+  "common-kafka": "messaging",
+  "common-prom": "monitoring",
+  "zone-vpc": "layout",
+  "zone-text": "layout",
+};
+
+type PaletteRow = [string, string, CloudVendor, string, InfraCategory];
+
+const EXTRA_ROWS: PaletteRow[] = [
+  // AWS
+  ["aws-vpc", "VPC", "aws", "Virtual Network", "network"],
+  ["aws-igw", "Internet Gateway", "aws", "IGW", "network"],
+  ["aws-nat", "NAT Gateway", "aws", "Egress", "network"],
+  ["aws-tgw", "Transit Gateway", "aws", "Hub Routing", "network"],
+  ["aws-route53", "Route 53", "aws", "DNS", "dns"],
+  ["aws-nlb", "Network LB", "aws", "L4 Load Balancer", "lb"],
+  ["aws-apigw", "API Gateway", "aws", "REST / HTTP API", "api"],
+  ["aws-vpn", "Site-to-Site VPN", "aws", "IPsec", "vpn"],
+  ["aws-directconnect", "Direct Connect", "aws", "Dedicated Link", "vpn"],
+  ["aws-waf", "AWS WAF", "aws", "Web Firewall", "firewall"],
+  ["aws-ecs", "Amazon ECS", "aws", "Containers", "container"],
+  ["aws-fargate", "AWS Fargate", "aws", "Serverless Containers", "container"],
+  ["aws-ecr", "Amazon ECR", "aws", "Image Registry", "container"],
+  ["aws-beanstalk", "Elastic Beanstalk", "aws", "PaaS", "compute"],
+  ["aws-batch", "AWS Batch", "aws", "Batch Jobs", "compute"],
+  ["aws-dynamodb", "DynamoDB", "aws", "NoSQL", "database"],
+  ["aws-aurora", "Aurora", "aws", "Cloud-native DB", "database"],
+  ["aws-elasticache", "ElastiCache", "aws", "Redis / Memcached", "cache"],
+  ["aws-opensearch", "OpenSearch", "aws", "Search & Logs", "analytics"],
+  ["aws-efs", "Amazon EFS", "aws", "Shared File System", "storage"],
+  ["aws-ebs", "Amazon EBS", "aws", "Block Volume", "storage"],
+  ["aws-backup", "AWS Backup", "aws", "Backups", "backup"],
+  ["aws-sns", "Amazon SNS", "aws", "Pub/Sub Topics", "messaging"],
+  ["aws-eventbridge", "EventBridge", "aws", "Event Bus", "messaging"],
+  ["aws-kinesis", "Kinesis", "aws", "Streaming", "messaging"],
+  ["aws-ses", "Amazon SES", "aws", "Email", "messaging"],
+  ["aws-stepfn", "Step Functions", "aws", "Workflows", "serverless"],
+  ["aws-glue", "AWS Glue", "aws", "ETL", "analytics"],
+  ["aws-athena", "Amazon Athena", "aws", "SQL on S3", "analytics"],
+  ["aws-redshift", "Redshift", "aws", "Data Warehouse", "analytics"],
+  ["aws-sagemaker", "SageMaker", "aws", "ML Platform", "ai"],
+  ["aws-iam", "AWS IAM", "aws", "Roles & Policies", "identity"],
+  ["aws-cognito", "Cognito", "aws", "User Auth", "identity"],
+  ["aws-secrets", "Secrets Manager", "aws", "Secrets", "secret"],
+  ["aws-kms", "AWS KMS", "aws", "Encryption Keys", "secret"],
+  ["aws-guardduty", "GuardDuty", "aws", "Threat Detection", "security"],
+  ["aws-cloudwatch", "CloudWatch", "aws", "Metrics & Logs", "monitoring"],
+  ["aws-cloudtrail", "CloudTrail", "aws", "Audit Log", "mgmt"],
+  ["aws-codepipeline", "CodePipeline", "aws", "CI/CD", "devtools"],
+  ["aws-codebuild", "CodeBuild", "aws", "Build", "devtools"],
+  // Azure
+  ["az-vnet", "Virtual Network", "azure", "VNet", "network"],
+  ["az-vm", "Virtual Machine", "azure", "Compute", "compute"],
+  ["az-vmss", "VM Scale Set", "azure", "Autoscaling VMs", "compute"],
+  ["az-aci", "Container Instances", "azure", "Serverless Containers", "container"],
+  ["az-acr", "Container Registry", "azure", "ACR", "container"],
+  ["az-containerapps", "Container Apps", "azure", "Microservices", "container"],
+  ["az-lb", "Load Balancer", "azure", "L4", "lb"],
+  ["az-traffic", "Traffic Manager", "azure", "DNS Routing", "dns"],
+  ["az-dns", "Azure DNS", "azure", "DNS Zones", "dns"],
+  ["az-cdn", "Azure CDN", "azure", "Content Delivery", "edge"],
+  ["az-apim", "API Management", "azure", "API Gateway", "api"],
+  ["az-nsg", "NSG", "azure", "Network Security Group", "firewall"],
+  ["az-firewall", "Azure Firewall", "azure", "Managed Firewall", "firewall"],
+  ["az-bastion", "Bastion", "azure", "Secure RDP/SSH", "security"],
+  ["az-vpngw", "VPN Gateway", "azure", "Site-to-Site", "vpn"],
+  ["az-expressroute", "ExpressRoute", "azure", "Private Link-up", "vpn"],
+  ["az-privatelink", "Private Link", "azure", "Private Endpoint", "network"],
+  ["az-cosmos", "Cosmos DB", "azure", "Multi-model NoSQL", "database"],
+  ["az-postgres", "Azure PostgreSQL", "azure", "Flexible Server", "database"],
+  ["az-redis", "Azure Cache", "azure", "Redis", "cache"],
+  ["az-files", "Azure Files", "azure", "SMB / NFS", "storage"],
+  ["az-servicebus", "Service Bus", "azure", "Queues & Topics", "queue"],
+  ["az-eventhub", "Event Hubs", "azure", "Streaming", "messaging"],
+  ["az-eventgrid", "Event Grid", "azure", "Event Routing", "messaging"],
+  ["az-logicapps", "Logic Apps", "azure", "Workflows", "serverless"],
+  ["az-adf", "Data Factory", "azure", "ETL", "analytics"],
+  ["az-synapse", "Synapse", "azure", "Analytics", "analytics"],
+  ["az-databricks", "Databricks", "azure", "Spark", "analytics"],
+  ["az-openai", "Azure OpenAI", "azure", "LLM Service", "ai"],
+  ["az-entra", "Entra ID", "azure", "Identity", "identity"],
+  ["az-defender", "Defender for Cloud", "azure", "Security Posture", "security"],
+  ["az-monitor", "Azure Monitor", "azure", "Metrics & Alerts", "monitoring"],
+  ["az-loganalytics", "Log Analytics", "azure", "Logs", "monitoring"],
+  ["az-appinsights", "App Insights", "azure", "APM", "monitoring"],
+  ["az-devops", "Azure DevOps", "azure", "Pipelines", "devtools"],
+  ["az-backup", "Azure Backup", "azure", "Recovery Vault", "backup"],
+  // GCP
+  ["gcp-vpc", "VPC Network", "gcp", "Global VPC", "network"],
+  ["gcp-nat", "Cloud NAT", "gcp", "Egress", "network"],
+  ["gcp-dns", "Cloud DNS", "gcp", "DNS", "dns"],
+  ["gcp-cdn", "Cloud CDN", "gcp", "Edge Cache", "edge"],
+  ["gcp-armor", "Cloud Armor", "gcp", "WAF / DDoS", "firewall"],
+  ["gcp-apigee", "Apigee", "gcp", "API Management", "api"],
+  ["gcp-vpn", "Cloud VPN", "gcp", "IPsec", "vpn"],
+  ["gcp-interconnect", "Interconnect", "gcp", "Dedicated Link", "vpn"],
+  ["gcp-gce", "Compute Engine", "gcp", "VMs", "compute"],
+  ["gcp-gae", "App Engine", "gcp", "PaaS", "compute"],
+  ["gcp-functions", "Cloud Functions", "gcp", "Serverless", "serverless"],
+  ["gcp-ar", "Artifact Registry", "gcp", "Images & Packages", "container"],
+  ["gcp-spanner", "Cloud Spanner", "gcp", "Global SQL", "database"],
+  ["gcp-bigtable", "Bigtable", "gcp", "Wide-column", "database"],
+  ["gcp-firestore", "Firestore", "gcp", "Document DB", "database"],
+  ["gcp-memorystore", "Memorystore", "gcp", "Redis", "cache"],
+  ["gcp-filestore", "Filestore", "gcp", "NFS", "storage"],
+  ["gcp-bq", "BigQuery", "gcp", "Data Warehouse", "analytics"],
+  ["gcp-dataflow", "Dataflow", "gcp", "Stream / Batch", "analytics"],
+  ["gcp-dataproc", "Dataproc", "gcp", "Spark / Hadoop", "analytics"],
+  ["gcp-composer", "Cloud Composer", "gcp", "Airflow", "analytics"],
+  ["gcp-vertex", "Vertex AI", "gcp", "ML Platform", "ai"],
+  ["gcp-iam", "Cloud IAM", "gcp", "Roles & Policies", "identity"],
+  ["gcp-kms", "Cloud KMS", "gcp", "Encryption Keys", "secret"],
+  ["gcp-secret", "Secret Manager", "gcp", "Secrets", "secret"],
+  ["gcp-logging", "Cloud Logging", "gcp", "Logs", "monitoring"],
+  ["gcp-monitoring", "Cloud Monitoring", "gcp", "Metrics & Alerts", "monitoring"],
+  ["gcp-build", "Cloud Build", "gcp", "CI/CD", "devtools"],
+  // Common / K8s / On-prem / Tools
+  ["common-browser", "Web Browser", "common", "Client", "client"],
+  ["common-mobile", "Mobile App", "common", "iOS / Android", "client"],
+  ["common-onprem", "On-Prem Server", "common", "Datacenter", "compute"],
+  ["common-vm", "Virtual Machine", "common", "Generic VM", "compute"],
+  ["common-router", "Router", "common", "Network Device", "network"],
+  ["common-switch", "Switch", "common", "Network Device", "network"],
+  ["common-lb", "Load Balancer", "common", "HAProxy / Nginx", "lb"],
+  ["common-vpn", "VPN Gateway", "common", "WireGuard / IPsec", "vpn"],
+  ["common-dns", "DNS", "common", "CoreDNS / BIND", "dns"],
+  ["common-cdn", "CDN", "common", "Cloudflare / Akamai", "edge"],
+  ["common-pod", "Kubernetes Pod", "common", "Workload", "container"],
+  ["common-ingress", "Ingress Controller", "common", "Nginx / Traefik", "lb"],
+  ["common-mesh", "Service Mesh", "common", "Istio / Linkerd", "network"],
+  ["common-docker", "Docker", "common", "Container Runtime", "container"],
+  ["common-github", "GitHub / Git", "common", "Source Control", "devtools"],
+  ["common-jenkins", "Jenkins", "common", "CI Server", "devtools"],
+  ["common-argocd", "ArgoCD", "common", "GitOps", "devtools"],
+  ["common-terraform", "Terraform", "common", "IaC", "devtools"],
+  ["common-vault", "HashiCorp Vault", "common", "Secrets", "secret"],
+  ["common-grafana", "Grafana", "common", "Dashboards", "monitoring"],
+  ["common-elk", "Elasticsearch", "common", "Search & Logs", "analytics"],
+  ["common-postgres", "PostgreSQL", "common", "Relational DB", "database"],
+  ["common-mongo", "MongoDB", "common", "Document DB", "database"],
+  ["common-rabbit", "RabbitMQ", "common", "Message Broker", "queue"],
+  ["common-nfs", "NFS / NAS", "common", "File Storage", "storage"],
+  ["common-iot", "IoT Device", "common", "Sensors", "iot"],
+];
+
+export const INFRA_PALETTE: InfraPaletteItem[] = [
+  ...BASE_PALETTE.map((p) => ({ ...p, category: BASE_CATEGORY[p.id] })),
+  ...EXTRA_ROWS.map(([id, label, vendor, subtitle, category]) => ({
+    id,
+    label,
+    vendor,
+    subtitle,
+    category,
+  })),
 ];
 
 export const INFRA_TEMPLATES: Record<
