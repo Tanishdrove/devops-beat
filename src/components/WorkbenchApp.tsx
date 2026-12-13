@@ -81,6 +81,19 @@ export function WorkbenchApp({
       tool === "home"
         ? "DevOps Beat — Free Online DevOps Tools (Privacy-First)"
         : `${TOOL_SEO_BY_ID[tool]?.metaTitle ?? "DevOps Beat"} | DevOps Beat`;
+    if (tool !== "home") {
+      try {
+        const raw = window.localStorage.getItem("devops-beat:recent-tools");
+        const prev = raw ? (JSON.parse(raw) as ToolId[]) : [];
+        const next = [tool, ...prev.filter((t) => t !== tool)].slice(0, 4);
+        window.localStorage.setItem(
+          "devops-beat:recent-tools",
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore storage errors
+      }
+    }
   };
 
   // Keyboard shortcuts: Alt+0..9 to switch tools instantly

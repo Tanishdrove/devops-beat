@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   Copy,
   Check,
@@ -12,6 +12,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MAX_SHARE_URL_LENGTH, encodeShared } from "@/lib/share";
+import {
+  detectLanguage,
+  highlightLine,
+  type CodeLanguage,
+} from "@/lib/highlight";
 
 interface CodeEditorProps {
   value: string;
@@ -26,6 +31,7 @@ interface CodeEditorProps {
   shareKey?: string;
   /** Scroll to and select a line; pass a new object to re-trigger. */
   focusLine?: { line: number; tick: number } | null;
+  language?: CodeLanguage;
 }
 
 export function CodeEditor({
@@ -39,6 +45,7 @@ export function CodeEditor({
   downloadFilename,
   shareKey,
   focusLine,
+  language,
 }: CodeEditorProps) {
   const [shared, setShared] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -46,14 +53,31 @@ export function CodeEditor({
   const [wrap, setWrap] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineNumbersRef = useRef<HTMLDivElement>(null);
+  const highlightRef = useRef<HTMLPreElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const lang = useMemo(
+    () => language ?? detectLanguage(downloadFilename || label),
+    [language, downloadFilename, label]
+  );
 
   const lines = value.split("\n");
   const lineCount = Math.max(lines.length, 1);
 
+  const highlightedLines = useMemo(
+    () => lines.map((l) => highlightLine(l, lang)),
+    [lines, lang]
+  );
+
   const handleScroll = () => {
-    if (textareaRef.current && lineNumbersRef.current) {
-      lineNumbersRef.current.scrollTop = textareaRef.current.scrollTop;
+    const ta = textareaRef.current;
+    if (!ta) return;
+    if (lineNumbersRef.current) {
+      lineNumbersRef.current.scrollTop = ta.scrollTop;
+    }
+    if (highlightRef.current) {
+      highlightRef.current.scrollTop = ta.scrollTop;
+      highlightRef.current.scrollLeft = ta.scrollLeft;
     }
   };
 
@@ -276,21 +300,55 @@ export function CodeEditor({
           ))}
         </div>
 
-        <textarea
-          ref={textareaRef}
-          value={value}
-          onChange={(e) => onChange?.(e.target.value)}
-          onScroll={handleScroll}
-          onKeyDown={handleKeyDown}
-          readOnly={readOnly}
-          spellCheck={false}
-          placeholder={placeholder}
-          aria-label={label || "Code editor"}
-          className={cn(
-            "flex-1 w-full h-full resize-none bg-transparent py-3 px-3.5 font-mono text-[13px] leading-6 text-zinc-100 placeholder:text-zinc-600 focus:outline-none overflow-auto",
-            wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"
+        <div className="relative flex-1 h-full overflow-hidden">
+          <pre
+            ref={highlightRef}
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-0 m-0 py-3 px-3.5 font-mono text-[13px] leading-6 text-zinc-100 overflow-hidden",
+              wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"
+            )}
+          >
+            {highlightedLines.map((spans, idx) => (
+              <div key={idx}>
+                {spans.map((s, si) =>
+                  s.cls ? (
+                    <span key={si} className={s.cls}>
+                      {s.text}
+                    </span>
+                  ) : (
+                    <React.Fragment key={si}>{s.text}</React.Fragment>
+                  )
+                )}
+              </div>
+            ))}
+          </pre>
+
+          {!value && !readOnly && (
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center px-6 text-zinc-500">
+              <Upload className="w-5 h-5 mb-1.5 opacity-60" />
+              <p className="text-xs font-medium text-zinc-400">
+                Paste code, drop a file here, or pick a sample above
+              </p>
+            </div>
           )}
-        />
+
+          <textarea
+            ref={textareaRef}
+            value={value}
+            onChange={(e) => onChange?.(e.target.value)}
+            onScroll={handleScroll}
+            onKeyDown={handleKeyDown}
+            readOnly={readOnly}
+            spellCheck={false}
+            placeholder={value ? placeholder : ""}
+            aria-label={label || "Code editor"}
+            className={cn(
+              "relative z-10 w-full h-full resize-none bg-transparent py-3 px-3.5 font-mono text-[13px] leading-6 text-transparent caret-zinc-100 selection:bg-emerald-500/30 placeholder:text-zinc-600 focus:outline-none overflow-auto",
+              wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"
+            )}
+          />
+        </div>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useSyncExternalStore } from "react";
 import {
   ArrowRight,
   Boxes,
@@ -234,7 +234,30 @@ const FEATURES: {
   },
 ];
 
+const EMPTY_RECENT: ToolId[] = [];
+
+function getRecentSnapshot(): string {
+  if (typeof window === "undefined") return "[]";
+  return window.localStorage.getItem("devops-beat:recent-tools") || "[]";
+}
+
 export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
+  const recentRaw = useSyncExternalStore(
+    () => () => {},
+    getRecentSnapshot,
+    () => "[]"
+  );
+  let recentIds: ToolId[] = EMPTY_RECENT;
+  try {
+    const parsed = JSON.parse(recentRaw) as ToolId[];
+    if (Array.isArray(parsed)) recentIds = parsed;
+  } catch {
+    recentIds = EMPTY_RECENT;
+  }
+  const recentTools = recentIds
+    .map((id) => FEATURES.find((f) => f.id === id))
+    .filter((f): f is (typeof FEATURES)[number] => Boolean(f));
+
   return (
     <div className="space-y-8">
       {/* Hero Section */}
@@ -292,6 +315,31 @@ export function HomeOverview({ onSelectTool }: HomeOverviewProps) {
           </a>
         </div>
       </section>
+
+      {/* Recently Used Tools */}
+      {recentTools.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
+            Recently Used
+          </h2>
+          <div className="flex flex-wrap gap-2">
+            {recentTools.map((f) => {
+              const Icon = f.icon;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => onSelectTool(f.id)}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-zinc-800 bg-zinc-900/80 hover:bg-zinc-800 text-xs font-medium text-zinc-100 cursor-pointer"
+                >
+                  <Icon className={`w-3.5 h-3.5 ${f.accent}`} />
+                  <span>{f.title}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Feature Cards Grid */}
       <section className="space-y-3">

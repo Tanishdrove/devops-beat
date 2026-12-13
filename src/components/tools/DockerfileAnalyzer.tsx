@@ -3,7 +3,9 @@
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Info,
   RotateCcw,
   ShieldAlert,
@@ -58,6 +60,7 @@ export function DockerfileAnalyzer() {
   const [previousCode, setPreviousCode] = useState<string | null>(null);
   const [filter, setFilter] = useState<Severity | "all">("all");
   const [showDockerignore, setShowDockerignore] = useState(false);
+  const [copiedReport, setCopiedReport] = useState(false);
 
   const result = useMemo(() => analyzeDockerfile(code), [code]);
   const dockerignoreText = useMemo(() => suggestDockerignore(code), [code]);
@@ -123,6 +126,38 @@ export function DockerfileAnalyzer() {
               Undo
             </button>
           )}
+          <button
+            type="button"
+            onClick={async () => {
+              const rows = result.findings
+                .map(
+                  (f) =>
+                    `| ${f.severity.toUpperCase()} | L${f.line} | ${f.title} | ${f.suggestion} |`
+                )
+                .join("\n");
+              const md = `### Dockerfile Analysis — Grade ${result.grade} (${result.score}/100)\n\n${
+                result.findings.length === 0
+                  ? "All checks passed."
+                  : `| Severity | Line | Finding | Fix |\n|---|---|---|---|\n${rows}`
+              }`;
+              await navigator.clipboard.writeText(md);
+              setCopiedReport(true);
+              setTimeout(() => setCopiedReport(false), 1800);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 transition-colors cursor-pointer"
+          >
+            {copiedReport ? (
+              <>
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <span className="text-emerald-400">Copied .md</span>
+              </>
+            ) : (
+              <>
+                <Copy className="w-3.5 h-3.5" />
+                <span>Report (.md)</span>
+              </>
+            )}
+          </button>
           <button
             type="button"
             onClick={() => setShowDockerignore((v) => !v)}

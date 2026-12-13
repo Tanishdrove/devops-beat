@@ -634,6 +634,7 @@ export function InfraDiagramBuilder() {
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [showMermaid, setShowMermaid] = useState(false);
   const [showExport, setShowExport] = useState(false);
+  const [showPaletteMobile, setShowPaletteMobile] = useState(false);
   const imageRef = useRef<HTMLInputElement>(null);
   const [snap, setSnap] = useState(true);
   const importRef = useRef<HTMLInputElement>(null);
@@ -1271,6 +1272,13 @@ export function InfraDiagramBuilder() {
           </select>
           <button
             type="button"
+            onClick={() => setShowPaletteMobile((v) => !v)}
+            className="lg:hidden px-2.5 py-1.5 text-xs rounded-lg border border-zinc-800 bg-zinc-900 text-zinc-200 cursor-pointer whitespace-nowrap"
+          >
+            {showPaletteMobile ? "Hide Palette" : `Components (${filteredPalette.length})`}
+          </button>
+          <button
+            type="button"
             onClick={() => {
               pushHistory();
               setNodes([]);
@@ -1287,7 +1295,12 @@ export function InfraDiagramBuilder() {
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
         {/* Left: Cloud Icon Palette */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 flex flex-col gap-3 h-[340px] lg:h-[calc(100vh-220px)] lg:min-h-[500px]">
+        <div
+          className={cn(
+            "rounded-xl border border-zinc-800 bg-zinc-900/60 p-3 flex-col gap-3 h-[340px] lg:h-[calc(100vh-220px)] lg:min-h-[500px]",
+            showPaletteMobile ? "flex" : "hidden lg:flex"
+          )}
+        >
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-2.5" />
             <input
@@ -1538,8 +1551,27 @@ export function InfraDiagramBuilder() {
             ref={canvasRef}
             tabIndex={0}
             onKeyDown={onCanvasKeyDown}
-            className="flex-1 bg-zinc-950 outline-none"
+            className="relative flex-1 bg-zinc-950 outline-none"
           >
+            {nodes.length === 0 && (
+              <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+                <div className="pointer-events-auto rounded-xl border border-zinc-800 bg-zinc-900/95 px-5 py-4 text-center space-y-2.5 max-w-sm shadow-xl">
+                  <p className="text-xs font-semibold text-zinc-200">
+                    Canvas is empty
+                  </p>
+                  <p className="text-[11px] text-zinc-400">
+                    Add cloud services from the palette, insert shapes above, or load a starter architecture.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => loadTemplate("Enterprise VPC (Draw.io)")}
+                    className="px-3 py-1.5 text-xs rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 font-medium cursor-pointer"
+                  >
+                    Load Enterprise VPC Template
+                  </button>
+                </div>
+              </div>
+            )}
             <InfraEditContext.Provider value={{ renameNode, pushHistory }}>
             <ReactFlow
               nodes={nodes}
