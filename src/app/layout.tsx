@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import "@xyflow/react/dist/style.css";
+import { SITE_NAME, SITE_URL } from "@/lib/seo/site";
 
 const plusJakarta = Plus_Jakarta_Sans({
   variable: "--font-sans",
@@ -15,21 +16,41 @@ const jetbrainsMono = JetBrains_Mono({
   weight: ["400", "500", "600"],
 });
 
+const DEFAULT_TITLE = "DevOps Beat — Free Online DevOps Tools (Privacy-First)";
+const DEFAULT_DESCRIPTION =
+  "Free browser-based DevOps tools: secure .env sharing, CI/CD converter, Dockerfile & Kubernetes linters, Terraform plan analyzer, VPC CIDR planner, cron explainer, JWT decoder, SLO calculator and cloud diagram maker. Nothing leaves your browser.";
+
 export const metadata: Metadata = {
-  title: "DevOps Beat — Privacy-First DevOps Workbench",
-  description:
-    "Zero-knowledge .env & secret sharer, 5-platform CI/CD converter & DAG visualizer, Dockerfile analyzer, K8s/Helm linter, Cron debugger, and multi-cloud VPC CIDR planner.",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: DEFAULT_TITLE,
+    template: "%s | DevOps Beat",
+  },
+  description: DEFAULT_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: [
+    "devops tools",
+    "online dockerfile linter",
+    "kubernetes yaml validator",
+    "terraform plan analyzer",
+    "ci cd pipeline converter",
+    "secure secret sharing",
+    "vpc cidr planner",
+    "cloud architecture diagram",
+  ],
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true },
   openGraph: {
-    title: "DevOps Beat — Privacy-First DevOps Workbench",
-    description:
-      "6-in-1 client-side DevOps toolkit: Zero-knowledge secret sharing, CI/CD DAG studio, Dockerfile & K8s linters, Cron debugger, and VPC CIDR topology planner.",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
     type: "website",
+    siteName: SITE_NAME,
+    url: "/",
   },
   twitter: {
-    card: "summary",
-    title: "DevOps Beat — Privacy-First DevOps Workbench",
-    description:
-      "6-in-1 client-side DevOps toolkit: Zero-knowledge secret sharing, CI/CD DAG studio, Dockerfile & K8s linters, Cron debugger, and VPC CIDR topology planner.",
+    card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
   },
 };
 
