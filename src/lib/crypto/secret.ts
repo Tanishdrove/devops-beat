@@ -142,3 +142,39 @@ export async function decryptSecret(
 
   return new TextDecoder().decode(decryptedBuffer);
 }
+
+export interface StatelessEnvelope {
+  payload: EncryptedPayload;
+  expiresAt: number;
+  urlKey: string;
+}
+
+export function encodeStatelessEnvelope(
+  payload: EncryptedPayload,
+  expiresAt: number,
+  urlKey: string
+): string {
+  const json = JSON.stringify({ p: payload, e: expiresAt, k: urlKey });
+  return toBase64Url(new TextEncoder().encode(json));
+}
+
+export function decodeStatelessEnvelope(
+  hash: string
+): StatelessEnvelope | null {
+  try {
+    const clean = hash.replace(/^#/, "");
+    if (!clean) return null;
+    const json = new TextDecoder().decode(fromBase64Url(clean));
+    const parsed = JSON.parse(json) as {
+      p?: EncryptedPayload;
+      e?: number;
+      k?: string;
+    };
+    if (!parsed?.p?.ciphertext || !parsed?.p?.iv || !parsed?.e || !parsed?.k) {
+      return null;
+    }
+    return { payload: parsed.p, expiresAt: parsed.e, urlKey: parsed.k };
+  } catch {
+    return null;
+  }
+}

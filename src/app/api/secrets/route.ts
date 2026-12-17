@@ -85,7 +85,18 @@ export async function POST(req: Request) {
       ttlSeconds
     );
 
-    return NextResponse.json({ id, ttlSeconds, maxViews, backend }, { status: 201 });
+    return NextResponse.json(
+      {
+        id,
+        ttlSeconds,
+        maxViews,
+        backend,
+        serverless: Boolean(
+          process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+        ),
+      },
+      { status: 201 }
+    );
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Failed to store secret" },
