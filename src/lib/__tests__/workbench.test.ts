@@ -22,6 +22,10 @@ import { analyzeCron } from "@/lib/tools/cron";
 import { decodeShared, encodeShared } from "@/lib/share";
 import { detectLanguage, highlightLine } from "@/lib/highlight";
 import {
+  decodeStatelessEnvelope,
+  encodeStatelessEnvelope,
+} from "@/lib/crypto/secret";
+import {
   checkVpnOverlap,
   planVpcSubnets,
   suggestNextFreeCidr,
@@ -424,5 +428,22 @@ describe("Syntax highlighting", () => {
     const yamlTokens = highlightLine("  replicas: 3", "yaml");
     expect(yamlTokens.some((t) => t.text === "replicas" && t.cls?.includes("text-emerald-400"))).toBe(true);
     expect(yamlTokens.some((t) => t.text === "3" && t.cls?.includes("text-purple-400"))).toBe(true);
+  });
+});
+
+describe("Stateless secret envelope", () => {
+  it("round-trips encrypted payload, expiry, and urlKey", () => {
+    const payload = {
+      ciphertext: "abcDEF123_-",
+      iv: "iv123_-",
+      hasPassphrase: true,
+      salt: "salt99",
+      format: "env" as const,
+    };
+    const expiresAt = 1893456000000;
+    const encoded = encodeStatelessEnvelope(payload, expiresAt, "keyXYZ");
+    const decoded = decodeStatelessEnvelope(`#${encoded}`);
+    expect(decoded).toEqual({ payload, expiresAt, urlKey: "keyXYZ" });
+    expect(decodeStatelessEnvelope("#bad")).toBeNull();
   });
 });

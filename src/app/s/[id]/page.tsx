@@ -15,7 +15,11 @@ import {
   Terminal,
   ArrowLeft,
 } from "lucide-react";
-import { decryptSecret, type EncryptedPayload } from "@/lib/crypto/secret";
+import {
+  decodeStatelessEnvelope,
+  decryptSecret,
+  type EncryptedPayload,
+} from "@/lib/crypto/secret";
 import { CodeEditor } from "@/components/CodeEditor";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
@@ -38,6 +42,7 @@ function SecretViewContent() {
   const [unlimited, setUnlimited] = useState<boolean>(false);
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [timeLeft, setTimeLeft] = useState<string>("");
+  const [statelessKey, setStatelessKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (!expiresAt) return;
@@ -62,6 +67,23 @@ function SecretViewContent() {
 
   useEffect(() => {
     if (!id) return;
+    if (id === "local") {
+      const env = decodeStatelessEnvelope(window.location.hash);
+      requestAnimationFrame(() => {
+        if (!env || env.expiresAt <= Date.now()) {
+          setStatus("burned");
+          return;
+        }
+        setPayload(env.payload);
+        setStatelessKey(env.urlKey);
+        setHasPassphrase(Boolean(env.payload.hasPassphrase));
+        setUnlimited(true);
+        setExpiresAt(env.expiresAt);
+        setFormat(env.payload.format);
+        setStatus("ready");
+      });
+      return;
+    }
     fetch(`/api/secrets/${id}`)
       .then(async (res) => {
         if (!res.ok) {
@@ -89,6 +111,26 @@ function SecretViewContent() {
   }, [id]);
 
   const handleRevealAndBurn = async () => {
+    if (id === "local") {
+      if (!payload || !statelessKey || (expiresAt && expiresAt <= Date.now())) {
+        setStatus("burned");
+        return;
+      }
+      if (payload.hasPassphrase) {
+        setStatus("passphrase");
+        return;
+      }
+      try {
+        const text = await decryptSecret(payload, statelessKey);
+        setPlaintext(text);
+        setStatus("decrypted");
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : "Decryption failed.");
+        setStatus("error");
+      }
+      return;
+    }
+
     const urlKey = window.location.hash.replace(/^#/, "");
     if (!urlKey) {
       setErrorMsg("Missing decryption key in URL fragment (#...).");
@@ -129,7 +171,7 @@ function SecretViewContent() {
   const handlePassphraseSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!payload) return;
-    const urlKey = window.location.hash.replace(/^#/, "");
+    const urlKey = statelessKey ?? window.location.hash.replace(/^#/, "");
     try {
       const text = await decryptSecret(payload, urlKey, passphrase);
       setPlaintext(text);

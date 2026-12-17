@@ -20,8 +20,10 @@ const memoryStore =
   (globalForStore.__devopsBeatSecretStore = new Map<string, MemoryEntry>());
 
 function getUpstashConfig() {
-  const url = process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const url =
+    process.env.UPSTASH_REDIS_REST_URL || process.env.KV_REST_API_URL;
+  const token =
+    process.env.UPSTASH_REDIS_REST_TOKEN || process.env.KV_REST_API_TOKEN;
   if (url && token) {
     return { url: url.replace(/\/$/, ""), token };
   }
@@ -35,30 +37,22 @@ export async function saveSecret(
 ): Promise<"upstash" | "memory"> {
   const upstash = getUpstashConfig();
   if (upstash) {
-    const res = await fetch(`${upstash.url}/set/secret:${id}`, {
+    const pipeRes = await fetch(`${upstash.url}`, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${upstash.token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        value: JSON.stringify(record),
-        ex: ttlSeconds,
-      }),
+      body: JSON.stringify([
+        "SET",
+        `secret:${id}`,
+        JSON.stringify(record),
+        "EX",
+        ttlSeconds,
+      ]),
     });
-    if (!res.ok) {
-      // Fallback to pipeline format supported by all Upstash REST versions
-      const pipeRes = await fetch(`${upstash.url}`, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${upstash.token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(["SET", `secret:${id}`, JSON.stringify(record), "EX", ttlSeconds]),
-      });
-      if (!pipeRes.ok) {
-        throw new Error("Failed to persist secret to Upstash Redis");
-      }
+    if (!pipeRes.ok) {
+      throw new Error("Failed to persist secret to Upstash Redis");
     }
     return "upstash";
   }

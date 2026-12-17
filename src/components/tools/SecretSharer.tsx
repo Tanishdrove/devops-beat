@@ -17,7 +17,11 @@ import {
   QrCode,
 } from "lucide-react";
 import { CodeEditor } from "@/components/CodeEditor";
-import { encryptSecret, type SecretFormat } from "@/lib/crypto/secret";
+import {
+  encodeStatelessEnvelope,
+  encryptSecret,
+  type SecretFormat,
+} from "@/lib/crypto/secret";
 import {
   envToAzKeyVaultCli,
   envToGhSecretCli,
@@ -94,6 +98,7 @@ export function SecretSharer() {
   const [showPassphrase, setShowPassphrase] = useState(false);
   const [copiedPassphrase, setCopiedPassphrase] = useState(false);
   const [usedPassphrase, setUsedPassphrase] = useState(false);
+  const [statelessNotice, setStatelessNotice] = useState(false);
   const [envExportMode, setEnvExportMode] = useState<
     "none" | "k8s" | "gh" | "az"
   >("none");
@@ -156,14 +161,35 @@ export function SecretSharer() {
         body: JSON.stringify({ payload, ttlSeconds, maxViews }),
       });
 
-      const data = (await res.json()) as { id?: string; error?: string };
+      const data = (await res.json()) as {
+        id?: string;
+        backend?: "upstash" | "memory";
+        serverless?: boolean;
+        error?: string;
+      };
       if (!res.ok || !data.id) {
         throw new Error(data.error || "Failed to create secret link");
       }
 
       const origin = window.location.origin;
+      const isLocalhost =
+        window.location.hostname === "localhost" ||
+        window.location.hostname === "127.0.0.1";
+      const useStateless =
+        data.backend === "memory" && (Boolean(data.serverless) || !isLocalhost);
+
       setUsedPassphrase(Boolean(passphrase.trim()));
-      setShareUrl(`${origin}/s/${data.id}#${urlKey}`);
+      setStatelessNotice(useStateless);
+      if (useStateless) {
+        const envelope = encodeStatelessEnvelope(
+          payload,
+          Date.now() + ttlSeconds * 1000,
+          urlKey
+        );
+        setShareUrl(`${origin}/s/local#${envelope}`);
+      } else {
+        setShareUrl(`${origin}/s/${data.id}#${urlKey}`);
+      }
       setPlaintext("");
       setPassphrase("");
     } catch (err) {
@@ -274,6 +300,12 @@ export function SecretSharer() {
               </button>
             )}
           </div>
+
+          {statelessNotice && (
+            <div className="rounded-lg border border-sky-500/25 bg-sky-500/10 px-3 py-2 text-[11px] text-sky-300">
+              Self-contained AES-256-GCM link active (no Redis configured on server): expiry is enforced; server-side burn-after-reading requires Upstash/Vercel KV env vars.
+            </div>
+          )}
 
           {usedPassphrase && (
             <div className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
